@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AI画像 vs 本物の写真 見分けクイズ</title>
-    <!-- Tailwind CSS の読み込み -->
+    <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts (Noto Sans JP & Inter) -->
+    <!-- Google Fonts (Inter & Noto Sans JP) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -17,7 +17,6 @@
             color: #f8fafc;
             overflow-x: hidden;
         }
-        /* カスタムアニメーション */
         @keyframes fadeIn {
             from { opacity: 0; transform: translateY(10px); }
             to { opacity: 1; transform: translateY(0); }
@@ -25,12 +24,10 @@
         .animate-fade-in {
             animation: fadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
-        /* 拡大ルーペ用カーソルとスタイル */
         .zoom-container {
             cursor: crosshair;
             touch-action: none;
         }
-        /* スクロールバー装飾 */
         ::-webkit-scrollbar {
             width: 8px;
             height: 8px;
@@ -51,34 +48,34 @@
 
     <!-- =====================================================================
          【管理者・Firebase設定エリア】
-         ※ご指定の Firebase 設定（captcha-56f12）が最初から組み込まれています。
-           画面最下部の「v2.0.0」を5回連続クリック＆パスキー入力で管理者画面を開けます。
+         ※ご提示いただいた Firebase プロジェクト（aicheck-69153）が直接定義されています。
+           画面最下部の「v2.1.0」を5回連続クリック＆パスキー入力で管理者画面を開けます。
     ====================================================================== -->
     <script id="app-config-script">
         // ★ 初期パスキー設定（Firebase接続後はFirestoreの settings と自動同期されます）
         let ADMIN_PASSKEY = "admin1234";
 
-        // ★ デフォルト Firebase プロジェクト設定（最初から組み込み済み）
+        // ★ デフォルト Firebase プロジェクト設定（直接ハードコード定義）
         const DEFAULT_FIREBASE_CONFIG = {
-            apiKey: "AIzaSyA18odOYgguPRYtcAUCc5qVky0O6R0iflk",
-            authDomain: "captcha-56f12.firebaseapp.com",
-            projectId: "captcha-56f12",
-            storageBucket: "captcha-56f12.firebasestorage.app",
-            messagingSenderId: "742522962205",
-            appId: "1:742522962205:web:aed5090d0612260d1b21f4",
-            measurementId: "G-N3SBRX2CWJ"
+            apiKey: "AIzaSyA1DmluJBRh_abftzwQWjddmUXypuInimA",
+            authDomain: "aicheck-69153.firebaseapp.com",
+            projectId: "aicheck-69153",
+            storageBucket: "aicheck-69153.firebasestorage.app",
+            messagingSenderId: "1012192174051",
+            appId: "1:1012192174051:web:854dbd1b1da960cada0ad6",
+            measurementId: "G-3P6KPVDFV1"
         };
 
         // 実行時に使用する Firebase 設定（localStorageの上書きがない場合はデフォルトを使用）
         let FIREBASE_CONFIG = Object.assign({}, DEFAULT_FIREBASE_CONFIG);
 
-        // ★ 初期クイズデータ（Firestore未登録時の表示＆初期投入用データ）
+        // ★ 全7問のデフォルトクイズデータ（AI生成シミュレーション描画 ＋ 本物の実写写真）
         const DEFAULT_QUIZ_DATA = [
             {
                 id: 1,
                 title: "夜の街角のカフェ看板",
                 isAI: true,
-                imageUrl: "", // 空欄の場合は内蔵AI破綻シミュレーション描画を使用
+                imageUrl: "", // 空欄時は内蔵AI破綻シミュレーション描画を使用
                 renderType: "ai_signboard",
                 category: "文字・テキストの整合性",
                 difficulty: "初級",
@@ -94,7 +91,6 @@
                 id: 2,
                 title: "木漏れ日のカフェとラテアート",
                 isAI: false,
-                // 本物のフリー写真（Unsplash）
                 imageUrl: "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=1000&q=80",
                 renderType: "real_table",
                 category: "質感・光と影の自然さ",
@@ -127,7 +123,6 @@
                 id: 4,
                 title: "雪山と朝日に照らされる稜線",
                 isAI: false,
-                // 本物のフリー写真（Unsplash）
                 imageUrl: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1000&q=80",
                 renderType: "real_architecture",
                 category: "自然地形・岩肌と雪の連続性",
@@ -160,7 +155,6 @@
                 id: 6,
                 title: "満天の星空と山のシルエット",
                 isAI: false,
-                // 本物のフリー写真（Unsplash）
                 imageUrl: "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1000&q=80",
                 renderType: "real_street",
                 category: "星空と稜線の境界・ノイズ感",
@@ -172,6 +166,22 @@
                     "空のグラデーションにAI特有の絵画的なブラシ跡が見られない",
                     "暗部のカメラセンサー特有の微細なノイズ感が自然"
                 ]
+            },
+            {
+                id: 7,
+                title: "公園のフェンスと人物ポートレート",
+                isAI: true,
+                imageUrl: "",
+                renderType: "ai_fence",
+                category: "背景構造の連続性・空間認識",
+                difficulty: "上級",
+                hint: "人物の左側と右側を通っている金属フェンスの「高さ」を比べてみてください。",
+                explanation: "これは【AI生成画像】です！人物の手前や背後を横切る直線構造（フェンスや手すり、電線など）は、AIが人物の左右で高さを繋ぎ間違え、段差が生じてしまう典型的な弱点です。",
+                checkpoints: [
+                    "人物の左側にあるフェンスと右側のフェンスの高さが食い違っている",
+                    "真っ直ぐであるはずの金属バーが人物を境にズレている",
+                    "人物の輪郭付近で背景の格子パターンが不自然に途切れている"
+                ]
             }
         ];
     </script>
@@ -181,33 +191,34 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
     <!-- ==================== ヘッダー ==================== -->
-    <header class="w-full border-b border-slate-800/80 bg-slate-950/75 backdrop-blur-md sticky top-0 z-30">
-        <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
-            <div class="flex items-center gap-2.5 cursor-pointer" onclick="resetToTitle()">
-                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+    <header class="w-full border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 cursor-pointer min-w-0" onclick="resetToTitle()">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-cyan-500/20 shrink-0">
                     <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                     </svg>
                 </div>
-                <div>
-                    <div class="flex items-center gap-2">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
                         <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white leading-none">AI EYE CHECK</h1>
-                        <span id="live-sync-indicator" class="hidden items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
-                            LIVE
+                        <!-- 同期ステータス表示バッジ（一般訪問者にもさりげなく表示） -->
+                        <span id="header-sync-pill" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-800/90 border border-slate-700 text-slate-300 text-[10px] font-bold">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+                            <span>接続確認中...</span>
                         </span>
                     </div>
-                    <p class="text-[11px] text-slate-400 mt-0.5">AI画像 vs 本物の写真 見分け検定</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5 truncate">AI画像 vs 本物の写真 見分け検定</p>
                 </div>
             </div>
 
-            <div id="header-progress" class="hidden items-center gap-3">
+            <div id="header-progress" class="hidden items-center gap-3 shrink-0">
                 <span class="text-xs font-medium text-slate-400 hidden sm:inline">進行度</span>
-                <div class="w-24 sm:w-32 h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div class="w-20 sm:w-32 h-2 bg-slate-800 rounded-full overflow-hidden">
                     <div id="progress-bar" class="h-full bg-gradient-to-r from-indigo-500 to-cyan-400 transition-all duration-300" style="width: 0%"></div>
                 </div>
-                <span id="progress-text" class="text-xs font-bold text-cyan-400">1/6</span>
+                <span id="progress-text" class="text-xs font-bold text-cyan-400">1/7</span>
             </div>
         </div>
     </header>
@@ -220,7 +231,7 @@
             <section id="screen-title" class="animate-fade-in text-center py-6 sm:py-10">
                 <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-semibold mb-6">
                     <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
-                    全 <span id="total-questions-badge">6</span> 問・2.5倍拡大ルーペ観察機能付き
+                    全 <span id="total-questions-badge">7</span> 問・2.5倍拡大ルーペ観察機能付き
                 </div>
 
                 <h2 class="text-3xl sm:text-5xl font-black tracking-tight text-white mb-4 leading-tight">
@@ -268,7 +279,7 @@
                             <span id="q-number-badge" class="px-2.5 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 text-xs font-extrabold tracking-wider">Q1</span>
                             <h3 id="q-title" class="font-bold text-sm sm:text-base text-white">問題のタイトル</h3>
                         </div>
-                        <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-2 flex-wrap">
                             <span id="q-difficulty-badge" class="text-[11px] px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold">
                                 初級
                             </span>
@@ -406,8 +417,8 @@
                             Sランク：人間鑑識官
                         </div>
                         <div class="flex items-baseline justify-center gap-1.5 my-3">
-                            <span id="result-score" class="text-5xl font-black text-white">6</span>
-                            <span class="text-lg text-slate-400 font-bold">/ <span id="result-total">6</span> 問正解</span>
+                            <span id="result-score" class="text-5xl font-black text-white">7</span>
+                            <span class="text-lg text-slate-400 font-bold">/ <span id="result-total">7</span> 問正解</span>
                         </div>
                         <p id="result-comment" class="text-xs sm:text-sm text-slate-300 leading-relaxed mt-2"></p>
                     </div>
@@ -444,8 +455,8 @@
     <footer class="w-full py-4 px-4 text-center text-xs text-slate-500 border-t border-slate-900/90 flex items-center justify-center gap-2">
         <span>AI画像リテラシー学習クイズ</span>
         <span>•</span>
-        <!-- ★ 隠しボタン：このバージョン表記を5回連続クリックするとパスキー入力が開きます -->
-        <span id="secret-admin-trigger" onclick="handleSecretTrigger()" class="select-none cursor-default text-slate-600 hover:text-slate-500 transition-colors" title="">v2.0.0</span>
+        <!-- ★ 隠しボタン：このバージョン表記「v2.1.0」を5回連続クリックするとパスキー入力が開きます -->
+        <span id="secret-admin-trigger" onclick="handleSecretTrigger()" class="select-none cursor-default text-slate-600 hover:text-slate-500 transition-colors" title="">v2.1.0</span>
     </footer>
 
     <!-- ==================== パスキー認証モーダル（隠しトリガー起動時のみ表示） ==================== -->
@@ -493,7 +504,7 @@
                     </div>
                     <h2 class="text-2xl font-black text-white">Firebase リアルタイム問題管理</h2>
                     <p class="text-xs text-slate-400 mt-1">
-                        Firebaseと接続中は、ここでの変更（追加・編集・並び替え・削除）が即座にFirestoreへ保存され、全訪問者の画面にリアルタイム反映されます。
+                        ここでの変更（追加・編集・並び替え・削除）は即座に Firestore（<code>ai_quiz_app/main_quiz</code>）へ保存され、全訪問者の画面にリアルタイム反映されます。
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -501,7 +512,7 @@
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                         <span>Firebase接続設定</span>
                     </button>
-                    <button onclick="exportUpdatedHTML()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 font-bold text-xs sm:text-sm transition-all" title="Firebase設定を埋め込んだHTMLファイルをダウンロードします">
+                    <button onclick="exportUpdatedHTML()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 font-bold text-xs sm:text-sm transition-all" title="現在のクイズデータ・パスキー・Firebase設定を埋め込んだ単一HTMLファイルをダウンロードします">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                         </svg>
@@ -592,29 +603,20 @@
             </div>
 
             <div class="text-xs text-slate-300 space-y-2 mb-4 bg-slate-950/80 p-3.5 rounded-2xl border border-slate-800 leading-relaxed">
-                <p class="font-bold text-cyan-400">【かんたん設定手順】</p>
-                <p>1. Firebase Console でプロジェクトを作成し、<strong>Firestore Database</strong> を作成します。</p>
-                <p>2. プロジェクト設定から <code>firebaseConfig = { ... }</code> をコピーして下の欄にそのまま貼り付けて「保存して接続」を押してください。</p>
-                <p class="text-slate-400">※公開用HTMLにこの設定を焼き込む場合は、接続後にダッシュボード右上の「設定済みHTMLを書き出し」で保存したHTMLをサーバーへ設置してください。</p>
+                <p class="font-bold text-cyan-400">【現在の接続先プロジェクト】</p>
+                <p>デフォルト設定として <code>aicheck-69153</code> があらかじめ組み込まれています。別のプロジェクトへ切り替える場合は <code>firebaseConfig = { ... }</code> を貼り付けて保存してください。</p>
             </div>
 
             <form onsubmit="saveFirebaseConfigFromUI(event)" class="space-y-4">
                 <div>
                     <label class="block text-xs font-bold text-slate-300 mb-1.5">firebaseConfig スニペット（JSオブジェクト形式またはJSON形式）</label>
-                    <textarea id="input-firebase-snippet" rows="7" placeholder='const firebaseConfig = {
-  apiKey: "AIzaSy...",
-  authDomain: "your-app.firebaseapp.com",
-  projectId: "your-app",
-  storageBucket: "your-app.appspot.com",
-  messagingSenderId: "123456789",
-  appId: "1:123456789:web:abcdef"
-};' class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 focus:outline-none text-emerald-300 text-xs font-mono"></textarea>
+                    <textarea id="input-firebase-snippet" rows="8" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 focus:outline-none text-emerald-300 text-xs font-mono"></textarea>
                     <p id="firebase-parse-error" class="hidden text-xs text-rose-400 font-semibold mt-1"></p>
                 </div>
 
                 <div class="flex flex-wrap justify-between items-center gap-2 pt-3 border-t border-slate-800">
                     <button type="button" onclick="clearFirebaseConfig()" class="px-4 py-2 rounded-xl bg-rose-950/50 hover:bg-rose-900/60 text-rose-300 border border-rose-500/30 text-xs font-bold">
-                        デフォルト設定に戻す
+                        デフォルト設定 (aicheck-69153) に戻す
                     </button>
                     <div class="flex gap-2">
                         <button type="button" onclick="closeFirebaseConfigModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">キャンセル</button>
@@ -678,7 +680,7 @@
                         </div>
                         <div class="text-[11px] text-slate-400 leading-relaxed">
                             ・Unsplash等のフリー写真URLを直接貼り付けると超高速で配信できます。<br>
-                            ・端末から画像を選択すると、Firestoreへそのまま保存できるよう自動リサイズ圧縮（横幅800px / 約100KB以下）されます。
+                            ・端末から画像を選択すると、Firestoreへそのまま保存できるよう自動リサイズ圧縮（横幅最大960px / JPEG品質0.8）されます。
                         </div>
                     </div>
                 </div>
@@ -726,7 +728,7 @@
         const STORAGE_KEY_PASS = "ai_eye_check_admin_pass_v2";
         const STORAGE_KEY_FB_CONFIG = "ai_eye_check_firebase_config_v2";
 
-        // Firestore ドキュメントパス（指定された ai_quiz_app / main_quiz でリアルタイム同期）
+        // Firestore ドキュメントパス（ai_quiz_app / main_quiz でリアルタイム同期）
         const FIRESTORE_COLLECTION = "ai_quiz_app";
         const FIRESTORE_DOC_QUIZ = "main_quiz";
         const FIRESTORE_DOC_SETTINGS = "settings";
@@ -812,7 +814,6 @@
 
         // ==================== Firebase Firestore 接続＆リアルタイム購読 (Compat SDK) ====================
         async function initFirebaseConnection() {
-            // 既存のリスナーとアプリをクリーンアップ
             if (unsubscribeQuiz) { unsubscribeQuiz(); unsubscribeQuiz = null; }
             if (unsubscribeSettings) { unsubscribeSettings(); unsubscribeSettings = null; }
             if (fbApp) {
@@ -832,7 +833,6 @@
                     throw new Error("Firebase SDKの読み込みに失敗しました。ネットワーク接続を確認してください。");
                 }
 
-                // 既存アプリがあれば再初期化前に削除
                 if (firebase.apps && firebase.apps.length > 0) {
                     await Promise.all(firebase.apps.map(app => app.delete().catch(() => {})));
                 }
@@ -844,7 +844,6 @@
                 const quizDocRef = db.collection(FIRESTORE_COLLECTION).doc(FIRESTORE_DOC_QUIZ);
                 unsubscribeQuiz = quizDocRef.onSnapshot((snapshot) => {
                     firebaseConnected = true;
-                    updateFirebaseStatusUI("connected");
 
                     if (snapshot.exists) {
                         const data = snapshot.data();
@@ -854,15 +853,18 @@
                                 localStorage.setItem(STORAGE_KEY_QUIZ, JSON.stringify(quizData));
                             } catch (e) {}
                             updateTotalBadges();
+                            updateFirebaseStatusUI("connected");
 
-                            // 管理画面が開いていればリストも即時更新
                             if (!document.getElementById('admin-dashboard').classList.contains('hidden')) {
                                 renderAdminQuestionList();
                             }
+                        } else {
+                            updateFirebaseStatusUI("empty");
                         }
                     } else {
-                        // 初回起動でFirestore上に main_quiz がまだ存在しない場合は内蔵デフォルトデータを維持
+                        // Firestore接続は成功しているが、まだ main_quiz ドキュメントが未登録の状態
                         updateTotalBadges();
+                        updateFirebaseStatusUI("empty");
                     }
                 }, (error) => {
                     console.error("Firestore onSnapshot error:", error);
@@ -896,34 +898,47 @@
         }
 
         function updateFirebaseStatusUI(state, detail = "") {
-            const badge = document.getElementById('firebase-status-badge');
-            const liveIndicator = document.getElementById('live-sync-indicator');
+            const adminBadge = document.getElementById('firebase-status-badge');
+            const headerPill = document.getElementById('header-sync-pill');
             const footerInfo = document.getElementById('storage-mode-footer');
 
             if (state === "connected") {
-                badge.className = "px-3 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold";
-                badge.textContent = `🟢 Firebase リアルタイム同期中 (${FIREBASE_CONFIG.projectId})`;
-                liveIndicator.classList.remove('hidden');
-                liveIndicator.classList.add('inline-flex');
+                adminBadge.className = "px-3 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold";
+                adminBadge.textContent = `🟢 Firebase リアルタイム同期中 (${FIREBASE_CONFIG.projectId})`;
+
+                headerPill.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold";
+                headerPill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span><span>🟢 Firebase リアルタイム同期中</span>`;
+
                 footerInfo.textContent = `データソース: Firebase Firestore (${FIREBASE_CONFIG.projectId} / ${FIRESTORE_COLLECTION}/${FIRESTORE_DOC_QUIZ}) リアルタイム同期中`;
+            } else if (state === "empty") {
+                adminBadge.className = "px-3 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 text-xs font-bold";
+                adminBadge.textContent = `🟢 Firebase 接続済（クラウド未登録・初期問題表示中）`;
+
+                headerPill.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold";
+                headerPill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>🟢 Firebase リアルタイム同期中</span>`;
+
+                footerInfo.textContent = `データソース: Firebase (${FIREBASE_CONFIG.projectId}) 接続済（初期データ表示中）`;
             } else if (state === "error") {
-                badge.className = "px-3 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-bold";
-                badge.textContent = `🔴 接続エラー（Firestoreセキュリティルールを確認）`;
-                liveIndicator.classList.add('hidden');
-                liveIndicator.classList.remove('inline-flex');
+                adminBadge.className = "px-3 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-bold";
+                adminBadge.textContent = `🔴 接続エラー（Firestoreルールを確認）`;
+
+                headerPill.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-800/90 border border-slate-700 text-slate-400 text-[10px] font-semibold";
+                headerPill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span><span>オフライン問題モード</span>`;
+
                 footerInfo.textContent = `接続エラー: ${detail}`;
             } else {
-                badge.className = "px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold";
-                badge.textContent = "🟡 ローカルモード（Firebase未設定）";
-                liveIndicator.classList.add('hidden');
-                liveIndicator.classList.remove('inline-flex');
+                adminBadge.className = "px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold";
+                adminBadge.textContent = "🟡 ローカルモード（Firebase未設定）";
+
+                headerPill.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-800/90 border border-slate-700 text-slate-400 text-[10px] font-semibold";
+                headerPill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>ローカル問題モード</span>`;
+
                 footerInfo.textContent = "データソース: ローカルストレージ（Firebase未接続）";
             }
         }
 
         // Firestore (ai_quiz_app / main_quiz) へクイズ配列を保存する共通関数
         async function syncQuizToFirestore(questionsArray, isSilent = false) {
-            // ローカルにもバックアップ
             try {
                 localStorage.setItem(STORAGE_KEY_QUIZ, JSON.stringify(questionsArray));
             } catch (e) {}
@@ -1027,7 +1042,6 @@
         };
 
         window.submitAnswer = function(userGuessIsAI) {
-            // すでに回答済みの場合は無視
             if (!document.getElementById('feedback-area').classList.contains('hidden')) return;
 
             const q = quizData[currentQuestionIndex];
@@ -1098,7 +1112,6 @@
 
         function setupKeyboardShortcuts() {
             window.addEventListener('keydown', (e) => {
-                // モーダルや入力欄フォーカス中は無効
                 if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
                 if (!document.getElementById('admin-dashboard').classList.contains('hidden')) return;
                 if (!document.getElementById('modal-passkey').classList.contains('hidden')) return;
@@ -1250,14 +1263,12 @@
             errEl.classList.add('hidden');
 
             try {
-                // JSスニペット ("const firebaseConfig = { ... };") から { ... } 部分を抽出してパース
                 const firstBrace = raw.indexOf('{');
                 const lastBrace = raw.lastIndexOf('}');
                 if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
                     throw new Error("設定オブジェクト { ... } が見つかりません。");
                 }
                 const objLiteral = raw.slice(firstBrace, lastBrace + 1);
-                // 安全な評価でJSオブジェクトをパース（キーにクォートがない形式にも対応）
                 const parsed = (new Function("return (" + objLiteral + ")"))();
 
                 if (!parsed || !parsed.apiKey || !parsed.projectId) {
@@ -1289,7 +1300,7 @@
             FIREBASE_CONFIG = Object.assign({}, DEFAULT_FIREBASE_CONFIG);
             await initFirebaseConnection();
             closeFirebaseConfigModal();
-            showAdminToast("組み込み済みのデフォルトFirebase設定（captcha-56f12）に戻しました。");
+            showAdminToast("デフォルトFirebase設定（aicheck-69153）に戻しました。");
         };
 
         window.seedDefaultToFirebase = async function() {
@@ -1411,7 +1422,7 @@
             }
         };
 
-        // ローカル画像選択時の自動リサイズ＆軽量JPEG圧縮（Firestore 1MB制限内に収める）
+        // ローカル画像選択時の自動リサイズ＆JPEG圧縮（横幅最大960px、JPEG品質0.8）
         window.handleLocalImageUpload = function(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -1420,7 +1431,7 @@
             reader.onload = function(e) {
                 const tempImg = new Image();
                 tempImg.onload = function() {
-                    const maxW = 800;
+                    const maxW = 960;
                     let w = tempImg.width;
                     let h = tempImg.height;
                     if (w > maxW) {
@@ -1433,8 +1444,7 @@
                     const offCtx = offCanvas.getContext('2d');
                     offCtx.drawImage(tempImg, 0, 0, w, h);
 
-                    // JPEG品質0.78で約80〜160KBに最適化
-                    const compressedDataUrl = offCanvas.toDataURL('image/jpeg', 0.78);
+                    const compressedDataUrl = offCanvas.toDataURL('image/jpeg', 0.8);
                     document.getElementById('edit-imageUrl').value = compressedDataUrl;
                     updateEditorPreview();
                 };
@@ -1536,7 +1546,7 @@
             reader.readAsText(file);
         };
 
-        // ★ 設定済みHTMLの書き出し（Firebase設定＆最新問題データを埋め込んだ単一HTML生成）
+        // ★ 設定済みHTMLの書き出し（Firebase設定・パスキー・最新問題データを埋め込んだ単一HTML生成）
         window.exportUpdatedHTML = function() {
             const docClone = document.documentElement.cloneNode(true);
 
@@ -1912,12 +1922,45 @@
         }
 
         function drawAIFence(ctx, W, H) {
-            ctx.fillStyle = '#15803d'; ctx.fillRect(0, 0, W, H);
-            ctx.fillStyle = '#94a3b8'; ctx.fillRect(0, 160, 460, 14);
-            ctx.fillStyle = '#94a3b8'; ctx.fillRect(500, 235, 460, 14);
+            // 空と公園の緑背景
+            const sky = ctx.createLinearGradient(0, 0, 0, 260);
+            sky.addColorStop(0, '#38bdf8');
+            sky.addColorStop(1, '#bae6fd');
+            ctx.fillStyle = sky;
+            ctx.fillRect(0, 0, W, 260);
+
+            const grass = ctx.createLinearGradient(0, 260, 0, H);
+            grass.addColorStop(0, '#22c55e');
+            grass.addColorStop(1, '#14532d');
+            ctx.fillStyle = grass;
+            ctx.fillRect(0, 260, W, H - 260);
+
+            // 左側のフェンス（高い位置 y=155 & y=220）
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(0, 155, 420, 14);
+            ctx.fillRect(0, 220, 420, 12);
+            for (let x = 40; x < 410; x += 45) {
+                ctx.fillRect(x, 155, 8, 130);
+            }
+
+            // 右側のフェンス（低い位置 y=235 & y=300 に不自然にズレている）
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(540, 235, 420, 14);
+            ctx.fillRect(540, 300, 420, 12);
+            for (let x = 560; x < 940; x += 45) {
+                ctx.fillRect(x, 235, 8, 130);
+            }
+
+            // 中央の人物シルエット
             ctx.fillStyle = '#1e293b';
-            ctx.beginPath(); ctx.arc(480, 220, 62, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.roundRect(350, 295, 260, 310, 70); ctx.fill();
+            ctx.beginPath();
+            ctx.arc(480, 210, 62, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#334155';
+            ctx.beginPath();
+            ctx.roundRect(350, 285, 260, 320, 75);
+            ctx.fill();
         }
 
         function drawRealStreet(ctx, W, H) {
