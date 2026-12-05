@@ -51,25 +51,28 @@
 
     <!-- =====================================================================
          【管理者・Firebase設定エリア】
-         ※ここに Firebase の firebaseConfig を貼り付けるか、
-           公開後に画面最下部の「v2.0.0」を5回連続クリックして管理者モードから
-           「Firebase接続設定」に貼り付けてください。
+         ※ご指定の Firebase 設定（captcha-56f12）が最初から組み込まれています。
+           画面最下部の「v2.0.0」を5回連続クリック＆パスキー入力で管理者画面を開けます。
     ====================================================================== -->
     <script id="app-config-script">
         // ★ 初期パスキー設定（Firebase接続後はFirestoreの settings と自動同期されます）
         let ADMIN_PASSKEY = "admin1234";
 
-        // ★ Firebase プロジェクト設定（ここにFirebaseコンソールの設定を貼り付け）
-        let FIREBASE_CONFIG = {
-            apiKey: "",
-            authDomain: "",
-            projectId: "",
-            storageBucket: "",
-            messagingSenderId: "",
-            appId: ""
+        // ★ デフォルト Firebase プロジェクト設定（最初から組み込み済み）
+        const DEFAULT_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyA18odOYgguPRYtcAUCc5qVky0O6R0iflk",
+            authDomain: "captcha-56f12.firebaseapp.com",
+            projectId: "captcha-56f12",
+            storageBucket: "captcha-56f12.firebasestorage.app",
+            messagingSenderId: "742522962205",
+            appId: "1:742522962205:web:aed5090d0612260d1b21f4",
+            measurementId: "G-N3SBRX2CWJ"
         };
 
-        // ★ 初期クイズデータ（Firebase未設定時のフォールバック＆初期投入用データ）
+        // 実行時に使用する Firebase 設定（localStorageの上書きがない場合はデフォルトを使用）
+        let FIREBASE_CONFIG = Object.assign({}, DEFAULT_FIREBASE_CONFIG);
+
+        // ★ 初期クイズデータ（Firestore未登録時の表示＆初期投入用データ）
         const DEFAULT_QUIZ_DATA = [
             {
                 id: 1,
@@ -172,6 +175,10 @@
             }
         ];
     </script>
+
+    <!-- Firebase Compat SDK の読み込み -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
     <!-- ==================== ヘッダー ==================== -->
     <header class="w-full border-b border-slate-800/80 bg-slate-950/75 backdrop-blur-md sticky top-0 z-30">
@@ -481,7 +488,7 @@
                         </span>
                         <!-- Firebase接続ステータスバッジ -->
                         <span id="firebase-status-badge" class="px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold">
-                            🟡 ローカルモード（Firebase未設定）
+                            🟡 Firebase 接続待機中...
                         </span>
                     </div>
                     <h2 class="text-2xl font-black text-white">Firebase リアルタイム問題管理</h2>
@@ -607,7 +614,7 @@
 
                 <div class="flex flex-wrap justify-between items-center gap-2 pt-3 border-t border-slate-800">
                     <button type="button" onclick="clearFirebaseConfig()" class="px-4 py-2 rounded-xl bg-rose-950/50 hover:bg-rose-900/60 text-rose-300 border border-rose-500/30 text-xs font-bold">
-                        接続設定を解除
+                        デフォルト設定に戻す
                     </button>
                     <div class="flex gap-2">
                         <button type="button" onclick="closeFirebaseConfigModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">キャンセル</button>
@@ -714,17 +721,14 @@
     </div>
 
     <!-- ==================== メインロジック＆Firebaseリアルタイム同期エンジン ==================== -->
-    <script type="module">
-        import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
-
+    <script>
         const STORAGE_KEY_QUIZ = "ai_eye_check_quiz_data_v2";
         const STORAGE_KEY_PASS = "ai_eye_check_admin_pass_v2";
         const STORAGE_KEY_FB_CONFIG = "ai_eye_check_firebase_config_v2";
 
-        // Firestore ドキュメントパス（単一ドキュメントで順序・全問題をアトミックに即時同期）
+        // Firestore ドキュメントパス（指定された ai_quiz_app / main_quiz でリアルタイム同期）
         const FIRESTORE_COLLECTION = "ai_quiz_app";
-        const FIRESTORE_DOC_QUIZ = "quiz_bundle";
+        const FIRESTORE_DOC_QUIZ = "main_quiz";
         const FIRESTORE_DOC_SETTINGS = "settings";
 
         // Firebase ランタイム状態
@@ -770,7 +774,7 @@
             initFirebaseConnection();
         });
 
-        // ローカルフォールバック読み込み
+        // ローカルフォールバック読み込み（localStorageに独自設定がない場合は DEFAULT_FIREBASE_CONFIG を使用）
         function loadLocalFallbackData() {
             try {
                 const savedPass = localStorage.getItem(STORAGE_KEY_PASS);
@@ -781,7 +785,11 @@
                     const parsedFb = JSON.parse(savedFb);
                     if (parsedFb && parsedFb.apiKey && parsedFb.projectId) {
                         FIREBASE_CONFIG = parsedFb;
+                    } else {
+                        FIREBASE_CONFIG = Object.assign({}, DEFAULT_FIREBASE_CONFIG);
                     }
+                } else {
+                    FIREBASE_CONFIG = Object.assign({}, DEFAULT_FIREBASE_CONFIG);
                 }
 
                 const savedQuiz = localStorage.getItem(STORAGE_KEY_QUIZ);
@@ -796,18 +804,19 @@
                     quizData = JSON.parse(JSON.stringify(DEFAULT_QUIZ_DATA));
                 }
             } catch (e) {
+                FIREBASE_CONFIG = Object.assign({}, DEFAULT_FIREBASE_CONFIG);
                 quizData = JSON.parse(JSON.stringify(DEFAULT_QUIZ_DATA));
             }
             updateTotalBadges();
         }
 
-        // ==================== Firebase Firestore 接続＆リアルタイム購読 ====================
+        // ==================== Firebase Firestore 接続＆リアルタイム購読 (Compat SDK) ====================
         async function initFirebaseConnection() {
             // 既存のリスナーとアプリをクリーンアップ
             if (unsubscribeQuiz) { unsubscribeQuiz(); unsubscribeQuiz = null; }
             if (unsubscribeSettings) { unsubscribeSettings(); unsubscribeSettings = null; }
             if (fbApp) {
-                try { await deleteApp(fbApp); } catch (e) {}
+                try { await fbApp.delete(); } catch (e) {}
                 fbApp = null;
                 db = null;
             }
@@ -819,20 +828,31 @@
             }
 
             try {
-                fbApp = initializeApp(FIREBASE_CONFIG);
-                db = getFirestore(fbApp);
+                if (typeof firebase === "undefined") {
+                    throw new Error("Firebase SDKの読み込みに失敗しました。ネットワーク接続を確認してください。");
+                }
 
-                // 1. クイズ問題のリアルタイム購読 (onSnapshot)
-                const quizDocRef = doc(db, FIRESTORE_COLLECTION, FIRESTORE_DOC_QUIZ);
-                unsubscribeQuiz = onSnapshot(quizDocRef, (snapshot) => {
+                // 既存アプリがあれば再初期化前に削除
+                if (firebase.apps && firebase.apps.length > 0) {
+                    await Promise.all(firebase.apps.map(app => app.delete().catch(() => {})));
+                }
+
+                fbApp = firebase.initializeApp(FIREBASE_CONFIG);
+                db = firebase.firestore();
+
+                // 1. クイズ問題のリアルタイム購読 (ai_quiz_app / main_quiz)
+                const quizDocRef = db.collection(FIRESTORE_COLLECTION).doc(FIRESTORE_DOC_QUIZ);
+                unsubscribeQuiz = quizDocRef.onSnapshot((snapshot) => {
                     firebaseConnected = true;
                     updateFirebaseStatusUI("connected");
 
-                    if (snapshot.exists()) {
+                    if (snapshot.exists) {
                         const data = snapshot.data();
                         if (data && Array.isArray(data.questions) && data.questions.length > 0) {
                             quizData = data.questions;
-                            localStorage.setItem(STORAGE_KEY_QUIZ, JSON.stringify(quizData));
+                            try {
+                                localStorage.setItem(STORAGE_KEY_QUIZ, JSON.stringify(quizData));
+                            } catch (e) {}
                             updateTotalBadges();
 
                             // 管理画面が開いていればリストも即時更新
@@ -841,8 +861,8 @@
                             }
                         }
                     } else {
-                        // Firestoreにまだデータがない場合は初回自動シードを試みる
-                        syncQuizToFirestore(quizData, true);
+                        // 初回起動でFirestore上に main_quiz がまだ存在しない場合は内蔵デフォルトデータを維持
+                        updateTotalBadges();
                     }
                 }, (error) => {
                     console.error("Firestore onSnapshot error:", error);
@@ -850,18 +870,22 @@
                     updateFirebaseStatusUI("error", error.message);
                 });
 
-                // 2. 管理者パスキー設定のリアルタイム購読
-                const settingsDocRef = doc(db, FIRESTORE_COLLECTION, FIRESTORE_DOC_SETTINGS);
-                unsubscribeSettings = onSnapshot(settingsDocRef, (snapshot) => {
-                    if (snapshot.exists()) {
+                // 2. 管理者パスキー設定のリアルタイム購読 (ai_quiz_app / settings)
+                const settingsDocRef = db.collection(FIRESTORE_COLLECTION).doc(FIRESTORE_DOC_SETTINGS);
+                unsubscribeSettings = settingsDocRef.onSnapshot((snapshot) => {
+                    if (snapshot.exists) {
                         const sData = snapshot.data();
                         if (sData && sData.passkey) {
                             ADMIN_PASSKEY = sData.passkey;
-                            localStorage.setItem(STORAGE_KEY_PASS, ADMIN_PASSKEY);
+                            try {
+                                localStorage.setItem(STORAGE_KEY_PASS, ADMIN_PASSKEY);
+                            } catch (e) {}
                             const disp = document.getElementById('current-passkey-display');
                             if (disp) disp.textContent = ADMIN_PASSKEY;
                         }
                     }
+                }, (err) => {
+                    console.warn("Settings snapshot warning:", err.message);
                 });
 
             } catch (err) {
@@ -881,10 +905,10 @@
                 badge.textContent = `🟢 Firebase リアルタイム同期中 (${FIREBASE_CONFIG.projectId})`;
                 liveIndicator.classList.remove('hidden');
                 liveIndicator.classList.add('inline-flex');
-                footerInfo.textContent = `データソース: Firebase Firestore (${FIREBASE_CONFIG.projectId}) リアルタイム同期中`;
+                footerInfo.textContent = `データソース: Firebase Firestore (${FIREBASE_CONFIG.projectId} / ${FIRESTORE_COLLECTION}/${FIRESTORE_DOC_QUIZ}) リアルタイム同期中`;
             } else if (state === "error") {
                 badge.className = "px-3 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-bold";
-                badge.textContent = `🔴 接続エラー（Firestoreルールまたは設定を確認）`;
+                badge.textContent = `🔴 接続エラー（Firestoreセキュリティルールを確認）`;
                 liveIndicator.classList.add('hidden');
                 liveIndicator.classList.remove('inline-flex');
                 footerInfo.textContent = `接続エラー: ${detail}`;
@@ -897,7 +921,7 @@
             }
         }
 
-        // Firestore へクイズ配列を保存する共通関数
+        // Firestore (ai_quiz_app / main_quiz) へクイズ配列を保存する共通関数
         async function syncQuizToFirestore(questionsArray, isSilent = false) {
             // ローカルにもバックアップ
             try {
@@ -906,19 +930,19 @@
 
             if (!db) {
                 if (!isSilent) {
-                    showAdminToast("ローカルに保存しました。（全訪問者へ即時公開するには「Firebase接続設定」を行ってください）");
+                    showAdminToast("ローカルに保存しました。（全訪問者へ即時公開するには「Firebase接続設定」を確認してください）");
                 }
                 return;
             }
 
             try {
-                const quizDocRef = doc(db, FIRESTORE_COLLECTION, FIRESTORE_DOC_QUIZ);
-                await setDoc(quizDocRef, {
+                const quizDocRef = db.collection(FIRESTORE_COLLECTION).doc(FIRESTORE_DOC_QUIZ);
+                await quizDocRef.set({
                     questions: questionsArray,
                     updatedAt: new Date().toISOString()
                 });
                 if (!isSilent) {
-                    showAdminToast("✅ Firebaseに保存しました！全ユーザーに即時反映されます。");
+                    showAdminToast("✅ Firebase (ai_quiz_app/main_quiz) に保存しました！全ユーザーに即時反映されます。");
                 }
             } catch (err) {
                 console.error("Firestore save error:", err);
@@ -1210,11 +1234,8 @@
         window.openFirebaseConfigModal = function() {
             const textarea = document.getElementById('input-firebase-snippet');
             document.getElementById('firebase-parse-error').classList.add('hidden');
-            if (FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey) {
-                textarea.value = JSON.stringify(FIREBASE_CONFIG, null, 2);
-            } else {
-                textarea.value = "";
-            }
+            const activeConfig = (FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey) ? FIREBASE_CONFIG : DEFAULT_FIREBASE_CONFIG;
+            textarea.value = JSON.stringify(activeConfig, null, 2);
             document.getElementById('modal-firebase-config').classList.remove('hidden');
         };
 
@@ -1249,7 +1270,8 @@
                     projectId: parsed.projectId || "",
                     storageBucket: parsed.storageBucket || "",
                     messagingSenderId: parsed.messagingSenderId || "",
-                    appId: parsed.appId || ""
+                    appId: parsed.appId || "",
+                    measurementId: parsed.measurementId || ""
                 };
 
                 localStorage.setItem(STORAGE_KEY_FB_CONFIG, JSON.stringify(FIREBASE_CONFIG));
@@ -1264,15 +1286,15 @@
 
         window.clearFirebaseConfig = async function() {
             localStorage.removeItem(STORAGE_KEY_FB_CONFIG);
-            FIREBASE_CONFIG = { apiKey: "", authDomain: "", projectId: "", storageBucket: "", messagingSenderId: "", appId: "" };
+            FIREBASE_CONFIG = Object.assign({}, DEFAULT_FIREBASE_CONFIG);
             await initFirebaseConnection();
             closeFirebaseConfigModal();
-            showAdminToast("Firebaseの接続設定を解除し、ローカルモードに戻りました。");
+            showAdminToast("組み込み済みのデフォルトFirebase設定（captcha-56f12）に戻しました。");
         };
 
         window.seedDefaultToFirebase = async function() {
             if (!db) {
-                showAdminToast("先に右上の「Firebase接続設定」からFirebaseプロジェクトを接続してください。");
+                showAdminToast("Firebaseに接続できていません。「Firebase接続設定」を確認してください。");
                 openFirebaseConfigModal();
                 return;
             }
@@ -1466,7 +1488,7 @@
 
             if (db) {
                 try {
-                    await setDoc(doc(db, FIRESTORE_COLLECTION, FIRESTORE_DOC_SETTINGS), {
+                    await db.collection(FIRESTORE_COLLECTION).doc(FIRESTORE_DOC_SETTINGS).set({
                         passkey: ADMIN_PASSKEY,
                         updatedAt: new Date().toISOString()
                     });
@@ -1544,14 +1566,17 @@
             const configScript = docClone.querySelector('#app-config-script');
             if (configScript) {
                 const safePasskey = JSON.stringify(ADMIN_PASSKEY);
-                const safeFbConfig = JSON.stringify(FIREBASE_CONFIG, null, 8);
+                const safeFbConfig = JSON.stringify(FIREBASE_CONFIG, null, 12);
                 const safeQuizJson = JSON.stringify(quizData, null, 4);
                 configScript.textContent = `
         // ★ 管理者パスキー設定
         let ADMIN_PASSKEY = ${safePasskey};
 
-        // ★ Firebase プロジェクト設定（全訪問者が自動でリアルタイム同期に接続）
-        let FIREBASE_CONFIG = ${safeFbConfig};
+        // ★ デフォルト Firebase プロジェクト設定（全訪問者が自動でリアルタイム同期に接続）
+        const DEFAULT_FIREBASE_CONFIG = ${safeFbConfig};
+
+        // 実行時に使用する Firebase 設定
+        let FIREBASE_CONFIG = Object.assign({}, DEFAULT_FIREBASE_CONFIG);
 
         // ★ 初期クイズデータ
         const DEFAULT_QUIZ_DATA = ${safeQuizJson};
