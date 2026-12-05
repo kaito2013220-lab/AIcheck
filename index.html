@@ -1,0 +1,1931 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI画像 vs 本物の写真 見分けクイズ</title>
+    <!-- Tailwind CSS の読み込み -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Noto Sans JP & Inter) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background-color: #090d16;
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+        /* カスタムアニメーション */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        /* 拡大ルーペ用カーソルとスタイル */
+        .zoom-container {
+            cursor: crosshair;
+            touch-action: none;
+        }
+        /* スクロールバー装飾 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between bg-gradient-to-br from-slate-950 via-[#0b1120] to-indigo-950 selection:bg-cyan-500 selection:text-slate-950">
+
+    <!-- =====================================================================
+         【管理者・Firebase設定エリア】
+         ※ここに Firebase の firebaseConfig を貼り付けるか、
+           公開後に画面最下部の「v2.0.0」を5回連続クリックして管理者モードから
+           「Firebase接続設定」に貼り付けてください。
+    ====================================================================== -->
+    <script id="app-config-script">
+        // ★ 初期パスキー設定（Firebase接続後はFirestoreの settings と自動同期されます）
+        let ADMIN_PASSKEY = "admin1234";
+
+        // ★ Firebase プロジェクト設定（ここにFirebaseコンソールの設定を貼り付け）
+        let FIREBASE_CONFIG = {
+            apiKey: "",
+            authDomain: "",
+            projectId: "",
+            storageBucket: "",
+            messagingSenderId: "",
+            appId: ""
+        };
+
+        // ★ 初期クイズデータ（Firebase未設定時のフォールバック＆初期投入用データ）
+        const DEFAULT_QUIZ_DATA = [
+            {
+                id: 1,
+                title: "夜の街角のカフェ看板",
+                isAI: true,
+                imageUrl: "", // 空欄の場合は内蔵AI破綻シミュレーション描画を使用
+                renderType: "ai_signboard",
+                category: "文字・テキストの整合性",
+                difficulty: "初級",
+                hint: "看板に書かれているアルファベットとネオンの線を拡大して見てみましょう。",
+                explanation: "これは【AI生成画像】です！最新の画像生成AIでも、背景の看板やロゴの文字をよく見ると、存在しない文字（COFFΞE & BΛK3）が混ざったり、ネオン管の輪郭が途中で途切れたりする現象が起こります。",
+                checkpoints: [
+                    "「COFFEE」の文字が「COFFΞE」のように不自然に記号化している",
+                    "サブテキストの数字と英字が意味をなさない羅列になっている",
+                    "コーヒーカップのネオン線が途中で不自然に途切れている"
+                ]
+            },
+            {
+                id: 2,
+                title: "木漏れ日のカフェとラテアート",
+                isAI: false,
+                // 本物のフリー写真（Unsplash）
+                imageUrl: "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=1000&q=80",
+                renderType: "real_table",
+                category: "質感・光と影の自然さ",
+                difficulty: "初級",
+                hint: "カップの陶器の質感、泡の気泡のランダムさ、テーブルの木目を拡大観察してください。",
+                explanation: "これは【本物の写真】です！カメラで実際に撮影された写真には、ラテの泡の大小不規則な気泡や、カップの縁のわずかな光の反射、木目の自然な凹凸など、物理法則に忠実なディテールが宿っています。",
+                checkpoints: [
+                    "ミルクの泡の気泡が不規則でリアルな立体感を持っている",
+                    "カップとソーサーの影の落ち方が光源と完全に一致している",
+                    "背景のボケ味（被写界深度）がレンズの光学特性通りに滑らか"
+                ]
+            },
+            {
+                id: 3,
+                title: "夕暮れの湖畔と時計塔",
+                isAI: true,
+                imageUrl: "",
+                renderType: "ai_reflection",
+                category: "水面の反射・対称性",
+                difficulty: "中級",
+                hint: "時計塔の針の向きと、水面に映り込んでいる影の形・空の月を比べてみてください。",
+                explanation: "これは【AI生成画像】です！一見すると美しい風景ですが、実物の時計の針と水面に映った時計の針の角度が食い違っており、さらに空にある三日月が水面には全く映っていません。",
+                checkpoints: [
+                    "実物の時計（3時）と水面の時計の針の指す角度が一致していない",
+                    "空の右上にある三日月が、水面の反射像では消えている",
+                    "AIは「それっぽい反射」を描くが幾何学的な反転計算を苦手とする"
+                ]
+            },
+            {
+                id: 4,
+                title: "雪山と朝日に照らされる稜線",
+                isAI: false,
+                // 本物のフリー写真（Unsplash）
+                imageUrl: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1000&q=80",
+                renderType: "real_architecture",
+                category: "自然地形・岩肌と雪の連続性",
+                difficulty: "中級",
+                hint: "岩肌のひだの繋がりや、雪が積もっている斜面の角度に矛盾がないか確認しましょう。",
+                explanation: "これは【本物の写真】です！壮大な山岳写真では、重力に従って急斜面には雪が積もらず岩肌が露出し、緩やかな斜面に雪が溜まるという自然の摂理が細部まで破綻なく写っています。",
+                checkpoints: [
+                    "斜面の角度と積雪の分布が物理法則通りで不自然な塊がない",
+                    "手前の尾根から奥の山々にかけての大気遠近法（霞み具合）が自然",
+                    "岩の陰影の方向が太陽の位置と100%一致している"
+                ]
+            },
+            {
+                id: 5,
+                title: "手のひらのスタジオ撮影",
+                isAI: true,
+                imageUrl: "",
+                renderType: "ai_hand",
+                category: "人体構造・指の本数と関節",
+                difficulty: "初級",
+                hint: "手の指の本数と、それぞれの指の付け根の位置をじっくり数えてみましょう。",
+                explanation: "これは【AI生成画像】です！人間の手はAIが最も破綻しやすいパーツの一つです。よく数えると指が合計6本あり、中指付近の骨格が不自然に増えています。",
+                checkpoints: [
+                    "指の本数が通常より多い（親指＋5本＝計6本になっている）",
+                    "関節のシワの入り方や曲がる方向が解剖学的に不自然",
+                    "パッと見の肌の色やライティングが綺麗でも構造が破綻している"
+                ]
+            },
+            {
+                id: 6,
+                title: "満天の星空と山のシルエット",
+                isAI: false,
+                // 本物のフリー写真（Unsplash）
+                imageUrl: "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1000&q=80",
+                renderType: "real_street",
+                category: "星空と稜線の境界・ノイズ感",
+                difficulty: "上級",
+                hint: "夜空の星の輝きと、山のシルエットの境界線をルーペで拡大してみてください。",
+                explanation: "これは【本物の写真】です！長時間露光で撮影された実際の夜空の写真には、無数の微細な星々が自然な明るさのグラデーションで分布し、稜線の輪郭もシャープかつ自然に切り取られています。",
+                checkpoints: [
+                    "星の大きさや明るさの分布に不自然な規則性（パターン化）がない",
+                    "空のグラデーションにAI特有の絵画的なブラシ跡が見られない",
+                    "暗部のカメラセンサー特有の微細なノイズ感が自然"
+                ]
+            }
+        ];
+    </script>
+
+    <!-- ==================== ヘッダー ==================== -->
+    <header class="w-full border-b border-slate-800/80 bg-slate-950/75 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-2.5 cursor-pointer" onclick="resetToTitle()">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+                    <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white leading-none">AI EYE CHECK</h1>
+                        <span id="live-sync-indicator" class="hidden items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+                            LIVE
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-0.5">AI画像 vs 本物の写真 見分け検定</p>
+                </div>
+            </div>
+
+            <div id="header-progress" class="hidden items-center gap-3">
+                <span class="text-xs font-medium text-slate-400 hidden sm:inline">進行度</span>
+                <div class="w-24 sm:w-32 h-2 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="progress-bar" class="h-full bg-gradient-to-r from-indigo-500 to-cyan-400 transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <span id="progress-text" class="text-xs font-bold text-cyan-400">1/6</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== メインコンテンツエリア ==================== -->
+    <main class="flex-grow flex items-center justify-center p-4 sm:p-6">
+        <div class="w-full max-w-3xl">
+
+            <!-- 1. タイトル画面 -->
+            <section id="screen-title" class="animate-fade-in text-center py-6 sm:py-10">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-semibold mb-6">
+                    <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+                    全 <span id="total-questions-badge">6</span> 問・2.5倍拡大ルーペ観察機能付き
+                </div>
+
+                <h2 class="text-3xl sm:text-5xl font-black tracking-tight text-white mb-4 leading-tight">
+                    その画像、<span class="text-transparent bg-clip-text bg-gradient-to-r from-rose-400 to-indigo-400">AI</span> か <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-300">本物</span> か？
+                </h2>
+                <p class="text-slate-300 text-sm sm:text-base max-w-xl mx-auto mb-8 leading-relaxed">
+                    実写写真とAI生成画像の境界線を見抜く「デジタル観察眼」をテスト。<br class="hidden sm:inline">
+                    拡大ルーペで細部をスキャンし、わずかな違和感や自然のディテールを見極めてください。
+                </p>
+
+                <!-- 観察ポイントカード -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 max-w-2xl mx-auto mb-10 text-left">
+                    <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800/90 backdrop-blur-sm">
+                        <div class="w-8 h-8 rounded-lg bg-rose-500/15 text-rose-400 flex items-center justify-center mb-2.5 font-bold text-xs">01</div>
+                        <h3 class="font-bold text-sm text-white mb-1">文字・細部の破綻</h3>
+                        <p class="text-xs text-slate-400 leading-relaxed">看板の文字化けや、指の本数・関節の不自然な融合を拡大チェック。</p>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800/90 backdrop-blur-sm">
+                        <div class="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-400 flex items-center justify-center mb-2.5 font-bold text-xs">02</div>
+                        <h3 class="font-bold text-sm text-white mb-1">光・影・反射の一致</h3>
+                        <p class="text-xs text-slate-400 leading-relaxed">光源の向きと影の角度、水面の映り込みが物理法則に合うか確認。</p>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800/90 backdrop-blur-sm">
+                        <div class="w-8 h-8 rounded-lg bg-cyan-500/15 text-cyan-400 flex items-center justify-center mb-2.5 font-bold text-xs">03</div>
+                        <h3 class="font-bold text-sm text-white mb-1">リアルな質感とノイズ</h3>
+                        <p class="text-xs text-slate-400 leading-relaxed">実写ならではの不規則な気泡・岩肌・カメラの自然な粒状感を見極め。</p>
+                    </div>
+                </div>
+
+                <button onclick="startQuiz()" class="group relative inline-flex items-center justify-center gap-3 px-8 py-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white font-bold text-base sm:text-lg shadow-xl shadow-cyan-600/20 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]">
+                    <span>クイズを開始する</span>
+                    <svg class="w-5 h-5 transition-transform group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                    </svg>
+                </button>
+            </section>
+
+            <!-- 2. クイズ出題・回答画面 -->
+            <section id="screen-quiz" class="hidden animate-fade-in">
+                <div class="bg-slate-900/90 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl backdrop-blur-md">
+                    
+                    <!-- 問題ヘッダーバー -->
+                    <div class="px-5 py-3.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-950/50">
+                        <div class="flex items-center gap-2.5">
+                            <span id="q-number-badge" class="px-2.5 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 text-xs font-extrabold tracking-wider">Q1</span>
+                            <h3 id="q-title" class="font-bold text-sm sm:text-base text-white">問題のタイトル</h3>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span id="q-difficulty-badge" class="text-[11px] px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold">
+                                初級
+                            </span>
+                            <span id="q-category-badge" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                                観察テーマ
+                            </span>
+                            <!-- 拡大モード切替ボタン -->
+                            <button id="btn-toggle-zoom" onclick="toggleZoomMode()" class="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 transition-colors">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" />
+                                </svg>
+                                <span id="zoom-btn-text">ルーペ: ON</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 画像表示・拡大観察エリア -->
+                    <div class="relative w-full aspect-[16/10] bg-slate-950 overflow-hidden select-none zoom-container" id="image-viewport">
+                        <!-- 内蔵Canvas（imageUrlが空の時に描画） -->
+                        <canvas id="quiz-canvas" class="w-full h-full object-contain block"></canvas>
+                        <!-- 外部画像・Base64画像（imageUrlが指定された時に表示） -->
+                        <img id="quiz-image" src="" alt="クイズ画像" crossorigin="anonymous" class="hidden w-full h-full object-contain" onerror="handleImageError()">
+                        
+                        <!-- ルーペ（拡大鏡）オーバーレイ -->
+                        <div id="magnifier-lens" class="hidden pointer-events-none absolute w-36 h-36 sm:w-44 sm:h-44 rounded-full border-2 border-cyan-400 shadow-2xl overflow-hidden z-20 bg-slate-900" style="box-shadow: 0 0 0 3px rgba(15,23,42,0.85), 0 15px 35px rgba(0,0,0,0.85);">
+                            <canvas id="magnifier-canvas" class="w-full h-full"></canvas>
+                            <div class="absolute bottom-1.5 inset-x-0 text-center">
+                                <span class="px-1.5 py-0.5 rounded bg-slate-950/85 text-[10px] font-mono text-cyan-300">2.5x SCAN</span>
+                            </div>
+                        </div>
+
+                        <!-- 操作ガイドバッジ -->
+                        <div id="zoom-guide-pill" class="absolute bottom-3 left-3 px-3 py-1 rounded-full bg-slate-950/80 backdrop-blur-md border border-slate-700/70 text-[11px] text-slate-300 flex items-center gap-1.5 pointer-events-none">
+                            <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" />
+                            </svg>
+                            <span>画像にカーソル/指を当てて細部を2.5倍拡大</span>
+                        </div>
+                    </div>
+
+                    <!-- ヒントバー -->
+                    <div class="px-5 py-2.5 bg-indigo-950/35 border-t border-slate-800/80 flex items-center gap-2 text-xs text-indigo-200">
+                        <span class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-bold shrink-0">観察ヒント</span>
+                        <p id="q-hint" class="truncate">ここにヒントが表示されます。</p>
+                    </div>
+
+                    <!-- 回答ボタンエリア -->
+                    <div id="answer-buttons-area" class="p-5 sm:p-6">
+                        <p class="text-center text-xs sm:text-sm text-slate-400 mb-4 font-medium">
+                            この画像はどちらだと思いますか？ <span class="hidden sm:inline text-slate-500 text-xs">（キーボード [1] AI画像 / [2] 本物の写真）</span>
+                        </p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <!-- AI画像ボタン -->
+                            <button onclick="submitAnswer(true)" class="group flex items-center justify-center gap-3 p-4 rounded-2xl bg-slate-800/90 hover:bg-rose-950/60 border-2 border-slate-700 hover:border-rose-500 transition-all duration-200 active:scale-[0.98]">
+                                <div class="w-10 h-10 rounded-xl bg-rose-500/15 group-hover:bg-rose-500 text-rose-400 group-hover:text-white flex items-center justify-center transition-colors">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                    </svg>
+                                </div>
+                                <div class="text-left">
+                                    <div class="font-extrabold text-base text-white group-hover:text-rose-200">AI生成画像</div>
+                                    <div class="text-xs text-slate-400">人工的な違和感・破綻がある</div>
+                                </div>
+                            </button>
+
+                            <!-- 本物の写真ボタン -->
+                            <button onclick="submitAnswer(false)" class="group flex items-center justify-center gap-3 p-4 rounded-2xl bg-slate-800/90 hover:bg-emerald-950/60 border-2 border-slate-700 hover:border-emerald-500 transition-all duration-200 active:scale-[0.98]">
+                                <div class="w-10 h-10 rounded-xl bg-emerald-500/15 group-hover:bg-emerald-500 text-emerald-400 group-hover:text-white flex items-center justify-center transition-colors">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                                    </svg>
+                                </div>
+                                <div class="text-left">
+                                    <div class="font-extrabold text-base text-white group-hover:text-emerald-200">本物の写真</div>
+                                    <div class="text-xs text-slate-400">カメラで撮影された実写</div>
+                                </div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 即時フィードバック・解説エリア -->
+                    <div id="feedback-area" class="hidden p-5 sm:p-6 border-t border-slate-800 bg-slate-900/95 animate-fade-in">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                            <div class="flex items-center gap-3">
+                                <div id="feedback-icon" class="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"></div>
+                                <div>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span id="feedback-result-text" class="text-xl font-black tracking-tight">正解！</span>
+                                        <span id="feedback-answer-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold">正体：AI画像</span>
+                                    </div>
+                                    <p class="text-xs text-slate-400 mt-0.5">上の画像をルーペで拡大して解説ポイントを確かめてみましょう</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 解説ボックス -->
+                        <div class="p-4 rounded-2xl bg-slate-950/75 border border-slate-800 mb-5">
+                            <p id="feedback-explanation" class="text-sm text-slate-200 leading-relaxed mb-3.5"></p>
+                            <div id="feedback-checkpoints-wrapper" class="border-t border-slate-800/80 pt-3">
+                                <div class="text-xs font-bold text-cyan-400 mb-2 flex items-center gap-1.5">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <span>見破るための観察チェックポイント</span>
+                                </div>
+                                <ul id="feedback-checkpoints" class="space-y-1.5 text-xs text-slate-300"></ul>
+                            </div>
+                        </div>
+
+                        <!-- 次へボタン -->
+                        <div class="flex justify-end">
+                            <button onclick="nextQuestion()" id="btn-next-question" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-lg shadow-indigo-600/20 transition-all">
+                                <span id="btn-next-text">次の問題へ</span>
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+
+            <!-- 3. 結果発表画面 -->
+            <section id="screen-result" class="hidden animate-fade-in">
+                <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl backdrop-blur-md text-center">
+                    <div class="inline-block px-3 py-1 rounded-full bg-indigo-500/15 text-indigo-300 text-xs font-bold mb-3">
+                        RESULT / 診断結果
+                    </div>
+                    <h2 class="text-2xl sm:text-3xl font-black text-white mb-2">あなたのAI見破りランク</h2>
+                    
+                    <div class="my-6 p-6 rounded-2xl bg-gradient-to-b from-slate-800/80 to-slate-950/90 border border-slate-700/80 max-w-md mx-auto">
+                        <div id="result-rank-badge" class="text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 mb-2">
+                            Sランク：人間鑑識官
+                        </div>
+                        <div class="flex items-baseline justify-center gap-1.5 my-3">
+                            <span id="result-score" class="text-5xl font-black text-white">6</span>
+                            <span class="text-lg text-slate-400 font-bold">/ <span id="result-total">6</span> 問正解</span>
+                        </div>
+                        <p id="result-comment" class="text-xs sm:text-sm text-slate-300 leading-relaxed mt-2"></p>
+                    </div>
+
+                    <!-- 全問振り返りリスト -->
+                    <div class="text-left max-w-2xl mx-auto mt-8 mb-8">
+                        <h3 class="text-sm font-bold text-slate-300 mb-3 flex items-center gap-2">
+                            <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                            </svg>
+                            <span>全問の振り返り</span>
+                        </h3>
+                        <div id="result-review-list" class="space-y-2.5"></div>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+                        <button onclick="startQuiz()" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white font-bold text-sm shadow-lg shadow-cyan-600/20 transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            </svg>
+                            <span>もう一度挑戦する</span>
+                        </button>
+                        <button onclick="resetToTitle()" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm border border-slate-700 transition-colors">
+                            トップへ戻る
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- ==================== フッター（隠し管理者トリガー内蔵） ==================== -->
+    <footer class="w-full py-4 px-4 text-center text-xs text-slate-500 border-t border-slate-900/90 flex items-center justify-center gap-2">
+        <span>AI画像リテラシー学習クイズ</span>
+        <span>•</span>
+        <!-- ★ 隠しボタン：このバージョン表記を5回連続クリックするとパスキー入力が開きます -->
+        <span id="secret-admin-trigger" onclick="handleSecretTrigger()" class="select-none cursor-default text-slate-600 hover:text-slate-500 transition-colors" title="">v2.0.0</span>
+    </footer>
+
+    <!-- ==================== パスキー認証モーダル（隠しトリガー起動時のみ表示） ==================== -->
+    <div id="modal-passkey" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-fade-in">
+        <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-3xl p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2 text-cyan-400">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                    </svg>
+                    <h3 class="font-bold text-sm tracking-wider uppercase">Admin Authentication</h3>
+                </div>
+                <button onclick="closePasskeyModal()" class="text-slate-400 hover:text-white p-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <p class="text-xs text-slate-400 mb-4 leading-relaxed">
+                管理者パスキーを入力してください。認証後、Firebaseクラウドデータベースと連携してクイズ問題をリアルタイム更新できます。
+            </p>
+            <form onsubmit="verifyPasskey(event)" class="space-y-3">
+                <input type="password" id="input-passkey" placeholder="パスキーを入力..." autocomplete="off" class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 focus:outline-none text-white text-sm font-mono">
+                <p id="passkey-error-msg" class="hidden text-xs text-rose-400 font-semibold">パスキーが正しくありません。</p>
+                <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white font-bold text-sm shadow-lg transition-all">
+                    管理者ダッシュボードを開く
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== 管理者ダッシュボード（オーバーレイ画面） ==================== -->
+    <div id="admin-dashboard" class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-lg overflow-y-auto animate-fade-in">
+        <div class="max-w-5xl mx-auto px-4 py-6 sm:py-8">
+            
+            <!-- ダッシュボードヘッダー -->
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-slate-800">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                        <span class="px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 text-xs font-bold">
+                            ADMIN CLOUD CONSOLE
+                        </span>
+                        <!-- Firebase接続ステータスバッジ -->
+                        <span id="firebase-status-badge" class="px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold">
+                            🟡 ローカルモード（Firebase未設定）
+                        </span>
+                    </div>
+                    <h2 class="text-2xl font-black text-white">Firebase リアルタイム問題管理</h2>
+                    <p class="text-xs text-slate-400 mt-1">
+                        Firebaseと接続中は、ここでの変更（追加・編集・並び替え・削除）が即座にFirestoreへ保存され、全訪問者の画面にリアルタイム反映されます。
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <button onclick="openFirebaseConfigModal()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-bold text-xs sm:text-sm transition-all">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                        <span>Firebase接続設定</span>
+                    </button>
+                    <button onclick="exportUpdatedHTML()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 font-bold text-xs sm:text-sm transition-all" title="Firebase設定を埋め込んだHTMLファイルをダウンロードします">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        <span>設定済みHTMLを書き出し</span>
+                    </button>
+                    <button onclick="closeAdminDashboard()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm shadow-lg">
+                        クイズ画面へ戻る
+                    </button>
+                </div>
+            </div>
+
+            <!-- 通知バナー（保存・同期完了時） -->
+            <div id="admin-toast" class="hidden my-4 p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center justify-between">
+                <span id="admin-toast-text">変更を保存しました。</span>
+                <button onclick="this.parentElement.classList.add('hidden')" class="text-emerald-400 hover:text-white ml-4">✕</button>
+            </div>
+
+            <!-- ツールバー（新規追加・Firebase初期データ投入・パスキー変更） -->
+            <div class="my-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- 新規問題追加 -->
+                <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-sm font-bold text-white mb-1">1. 新規問題の追加</h3>
+                        <p class="text-xs text-slate-400 mb-3">フリー写真URLやPC/スマホ画像をアップロードして問題を追加します。</p>
+                    </div>
+                    <button onclick="openQuestionEditor(-1)" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+                        <span>新しい問題を追加する</span>
+                    </button>
+                </div>
+
+                <!-- Firebase初期データ一括アップロード / JSONバックアップ -->
+                <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-sm font-bold text-white mb-1">2. クラウド同期・バックアップ</h3>
+                        <p class="text-xs text-slate-400 mb-3">現在の問題リストをFirebaseへ一括登録、またはJSON保存します。</p>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <button onclick="seedDefaultToFirebase()" id="btn-seed-firebase" class="w-full py-2 rounded-xl bg-emerald-600/25 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/40 font-bold text-xs transition-colors">
+                            ☁️ 現在の問題をFirebaseへ一括アップロード
+                        </button>
+                        <div class="flex gap-2">
+                            <button onclick="exportJSON()" class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-[11px] border border-slate-700">JSON保存</button>
+                            <label class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-[11px] border border-slate-700 text-center cursor-pointer">
+                                JSON読込
+                                <input type="file" accept=".json" onchange="importJSON(event)" class="hidden">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- パスキー変更 -->
+                <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-sm font-bold text-white mb-1">3. 管理者パスキー設定</h3>
+                        <p class="text-xs text-slate-400 mb-2">現在: <span id="current-passkey-display" class="font-mono text-cyan-400">admin1234</span></p>
+                    </div>
+                    <div class="flex gap-2">
+                        <input type="text" id="new-passkey-input" placeholder="新しいパスキー" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white font-mono">
+                        <button onclick="updatePasskey()" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold text-xs shrink-0">変更</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 問題一覧リスト -->
+            <div class="space-y-3" id="admin-question-list">
+                <!-- JSで各問題の管理カードを生成 -->
+            </div>
+
+            <div class="mt-8 pt-4 border-t border-slate-800/80 flex flex-wrap justify-between items-center gap-2 text-xs text-slate-500">
+                <span id="storage-mode-footer">データソース: ローカル初期データ</span>
+                <button onclick="resetToDefaultData()" class="text-rose-400 hover:text-rose-300 underline">サンプル問題セットに戻す</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== Firebase接続設定モーダル ==================== -->
+    <div id="modal-firebase-config" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-md overflow-y-auto">
+        <div class="w-full max-w-xl bg-slate-900 border border-slate-700 rounded-3xl p-6 shadow-2xl my-8">
+            <div class="flex items-center justify-between pb-4 border-b border-slate-800 mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="text-lg">🔥</span>
+                    <h3 class="text-lg font-black text-white">Firebase リアルタイム接続設定</h3>
+                </div>
+                <button onclick="closeFirebaseConfigModal()" class="text-slate-400 hover:text-white p-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="text-xs text-slate-300 space-y-2 mb-4 bg-slate-950/80 p-3.5 rounded-2xl border border-slate-800 leading-relaxed">
+                <p class="font-bold text-cyan-400">【かんたん設定手順】</p>
+                <p>1. Firebase Console でプロジェクトを作成し、<strong>Firestore Database</strong> を作成します。</p>
+                <p>2. プロジェクト設定から <code>firebaseConfig = { ... }</code> をコピーして下の欄にそのまま貼り付けて「保存して接続」を押してください。</p>
+                <p class="text-slate-400">※公開用HTMLにこの設定を焼き込む場合は、接続後にダッシュボード右上の「設定済みHTMLを書き出し」で保存したHTMLをサーバーへ設置してください。</p>
+            </div>
+
+            <form onsubmit="saveFirebaseConfigFromUI(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1.5">firebaseConfig スニペット（JSオブジェクト形式またはJSON形式）</label>
+                    <textarea id="input-firebase-snippet" rows="7" placeholder='const firebaseConfig = {
+  apiKey: "AIzaSy...",
+  authDomain: "your-app.firebaseapp.com",
+  projectId: "your-app",
+  storageBucket: "your-app.appspot.com",
+  messagingSenderId: "123456789",
+  appId: "1:123456789:web:abcdef"
+};' class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 focus:outline-none text-emerald-300 text-xs font-mono"></textarea>
+                    <p id="firebase-parse-error" class="hidden text-xs text-rose-400 font-semibold mt-1"></p>
+                </div>
+
+                <div class="flex flex-wrap justify-between items-center gap-2 pt-3 border-t border-slate-800">
+                    <button type="button" onclick="clearFirebaseConfig()" class="px-4 py-2 rounded-xl bg-rose-950/50 hover:bg-rose-900/60 text-rose-300 border border-rose-500/30 text-xs font-bold">
+                        接続設定を解除
+                    </button>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="closeFirebaseConfigModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">キャンセル</button>
+                        <button type="submit" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold text-xs shadow-lg">
+                            保存してFirebaseに接続
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== 問題編集・新規作成モーダル ==================== -->
+    <div id="modal-question-editor" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md overflow-y-auto">
+        <div class="w-full max-w-2xl bg-slate-900 border border-slate-700 rounded-3xl p-6 shadow-2xl my-8">
+            <div class="flex items-center justify-between pb-4 border-b border-slate-800 mb-5">
+                <h3 id="editor-modal-title" class="text-lg font-black text-white">問題の編集</h3>
+                <button onclick="closeQuestionEditor()" class="text-slate-400 hover:text-white p-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <form onsubmit="saveQuestionFromEditor(event)" class="space-y-4">
+                <input type="hidden" id="edit-index" value="-1">
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-slate-300 mb-1.5">問題タイトル（シーン名） *</label>
+                        <input type="text" id="edit-title" required placeholder="例: カフェの窓辺とコーヒー" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 focus:outline-none text-white text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1.5">正解区分 *</label>
+                        <select id="edit-isAI" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 focus:outline-none text-white text-sm font-bold">
+                            <option value="false">本物の写真（REAL）</option>
+                            <option value="true">AI生成画像（AI）</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 画像設定（URLまたはローカルアップロード圧縮埋め込み） -->
+                <div class="p-4 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-bold text-cyan-400">画像の設定（フリー写真URL または 画像アップロード）</label>
+                        <span class="text-[11px] text-slate-400">※空欄時は内蔵デモ描画を使用</span>
+                    </div>
+                    
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="text" id="edit-imageUrl" oninput="updateEditorPreview()" placeholder="https://images.unsplash.com/... またはローカル選択" class="flex-1 px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-cyan-400 focus:outline-none text-white text-xs font-mono">
+                        <label class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs cursor-pointer text-center shrink-0 flex items-center justify-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                            <span>PC/スマホから画像選択</span>
+                            <input type="file" accept="image/*" onchange="handleLocalImageUpload(event)" class="hidden">
+                        </label>
+                    </div>
+
+                    <!-- プレビュー表示 -->
+                    <div class="flex items-center gap-3 pt-1">
+                        <div class="w-28 h-18 rounded-lg bg-slate-900 border border-slate-700 overflow-hidden flex items-center justify-center shrink-0">
+                            <img id="edit-preview-img" src="" alt="プレビュー" class="hidden w-full h-full object-cover">
+                            <span id="edit-preview-empty" class="text-[10px] text-slate-500">内蔵描画/未設定</span>
+                        </div>
+                        <div class="text-[11px] text-slate-400 leading-relaxed">
+                            ・Unsplash等のフリー写真URLを直接貼り付けると超高速で配信できます。<br>
+                            ・端末から画像を選択すると、Firestoreへそのまま保存できるよう自動リサイズ圧縮（横幅800px / 約100KB以下）されます。
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1.5">観察カテゴリー</label>
+                        <input type="text" id="edit-category" placeholder="例: 光と影の自然さ" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 focus:outline-none text-white text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1.5">難易度</label>
+                        <select id="edit-difficulty" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 focus:outline-none text-white text-sm">
+                            <option value="初級">初級</option>
+                            <option value="中級">中級</option>
+                            <option value="上級">上級</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1.5">観察ヒント（回答前）</label>
+                        <input type="text" id="edit-hint" placeholder="例: 影の向きに注目" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 focus:outline-none text-white text-sm">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1.5">回答後の詳しい解説文 *</label>
+                    <textarea id="edit-explanation" rows="3" required placeholder="なぜ本物の写真（またはAI画像）なのかの解説を入力してください" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 focus:outline-none text-white text-sm"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1.5">見破るためのチェックポイント（1行に1つずつ入力・任意）</label>
+                    <textarea id="edit-checkpoints" rows="3" placeholder="影の方向が光源と完全に一致している&#10;背景の看板の文字が崩れていない" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 focus:outline-none text-white text-xs"></textarea>
+                </div>
+
+                <div class="flex justify-end gap-2.5 pt-3 border-t border-slate-800">
+                    <button type="button" onclick="closeQuestionEditor()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">キャンセル</button>
+                    <button type="submit" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white font-bold text-xs shadow-lg">保存して即時反映</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== メインロジック＆Firebaseリアルタイム同期エンジン ==================== -->
+    <script type="module">
+        import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+        const STORAGE_KEY_QUIZ = "ai_eye_check_quiz_data_v2";
+        const STORAGE_KEY_PASS = "ai_eye_check_admin_pass_v2";
+        const STORAGE_KEY_FB_CONFIG = "ai_eye_check_firebase_config_v2";
+
+        // Firestore ドキュメントパス（単一ドキュメントで順序・全問題をアトミックに即時同期）
+        const FIRESTORE_COLLECTION = "ai_quiz_app";
+        const FIRESTORE_DOC_QUIZ = "quiz_bundle";
+        const FIRESTORE_DOC_SETTINGS = "settings";
+
+        // Firebase ランタイム状態
+        let fbApp = null;
+        let db = null;
+        let unsubscribeQuiz = null;
+        let unsubscribeSettings = null;
+        let firebaseConnected = false;
+
+        // アプリ状態
+        let quizData = [];
+        let currentQuestionIndex = 0;
+        let userAnswers = [];
+        let zoomEnabled = true;
+        let isUsingExternalImage = false;
+
+        // 隠しトリガー用カウンター
+        let secretClickCount = 0;
+        let secretClickTimer = null;
+
+        // DOM参照
+        const screenTitle = document.getElementById('screen-title');
+        const screenQuiz = document.getElementById('screen-quiz');
+        const screenResult = document.getElementById('screen-result');
+        const headerProgress = document.getElementById('header-progress');
+        const progressBar = document.getElementById('progress-bar');
+        const progressText = document.getElementById('progress-text');
+
+        const viewport = document.getElementById('image-viewport');
+        const canvas = document.getElementById('quiz-canvas');
+        const ctx = canvas.getContext('2d');
+        const imgEl = document.getElementById('quiz-image');
+
+        const magnifierLens = document.getElementById('magnifier-lens');
+        const magCanvas = document.getElementById('magnifier-canvas');
+        const magCtx = magCanvas.getContext('2d');
+
+        // 初期化処理
+        window.addEventListener('DOMContentLoaded', () => {
+            loadLocalFallbackData();
+            setupMagnifierEvents();
+            setupKeyboardShortcuts();
+            initFirebaseConnection();
+        });
+
+        // ローカルフォールバック読み込み
+        function loadLocalFallbackData() {
+            try {
+                const savedPass = localStorage.getItem(STORAGE_KEY_PASS);
+                if (savedPass) ADMIN_PASSKEY = savedPass;
+
+                const savedFb = localStorage.getItem(STORAGE_KEY_FB_CONFIG);
+                if (savedFb) {
+                    const parsedFb = JSON.parse(savedFb);
+                    if (parsedFb && parsedFb.apiKey && parsedFb.projectId) {
+                        FIREBASE_CONFIG = parsedFb;
+                    }
+                }
+
+                const savedQuiz = localStorage.getItem(STORAGE_KEY_QUIZ);
+                if (savedQuiz) {
+                    const parsed = JSON.parse(savedQuiz);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        quizData = parsed;
+                    } else {
+                        quizData = JSON.parse(JSON.stringify(DEFAULT_QUIZ_DATA));
+                    }
+                } else {
+                    quizData = JSON.parse(JSON.stringify(DEFAULT_QUIZ_DATA));
+                }
+            } catch (e) {
+                quizData = JSON.parse(JSON.stringify(DEFAULT_QUIZ_DATA));
+            }
+            updateTotalBadges();
+        }
+
+        // ==================== Firebase Firestore 接続＆リアルタイム購読 ====================
+        async function initFirebaseConnection() {
+            // 既存のリスナーとアプリをクリーンアップ
+            if (unsubscribeQuiz) { unsubscribeQuiz(); unsubscribeQuiz = null; }
+            if (unsubscribeSettings) { unsubscribeSettings(); unsubscribeSettings = null; }
+            if (fbApp) {
+                try { await deleteApp(fbApp); } catch (e) {}
+                fbApp = null;
+                db = null;
+            }
+
+            if (!FIREBASE_CONFIG || !FIREBASE_CONFIG.apiKey || !FIREBASE_CONFIG.projectId) {
+                firebaseConnected = false;
+                updateFirebaseStatusUI("unconfigured");
+                return;
+            }
+
+            try {
+                fbApp = initializeApp(FIREBASE_CONFIG);
+                db = getFirestore(fbApp);
+
+                // 1. クイズ問題のリアルタイム購読 (onSnapshot)
+                const quizDocRef = doc(db, FIRESTORE_COLLECTION, FIRESTORE_DOC_QUIZ);
+                unsubscribeQuiz = onSnapshot(quizDocRef, (snapshot) => {
+                    firebaseConnected = true;
+                    updateFirebaseStatusUI("connected");
+
+                    if (snapshot.exists()) {
+                        const data = snapshot.data();
+                        if (data && Array.isArray(data.questions) && data.questions.length > 0) {
+                            quizData = data.questions;
+                            localStorage.setItem(STORAGE_KEY_QUIZ, JSON.stringify(quizData));
+                            updateTotalBadges();
+
+                            // 管理画面が開いていればリストも即時更新
+                            if (!document.getElementById('admin-dashboard').classList.contains('hidden')) {
+                                renderAdminQuestionList();
+                            }
+                        }
+                    } else {
+                        // Firestoreにまだデータがない場合は初回自動シードを試みる
+                        syncQuizToFirestore(quizData, true);
+                    }
+                }, (error) => {
+                    console.error("Firestore onSnapshot error:", error);
+                    firebaseConnected = false;
+                    updateFirebaseStatusUI("error", error.message);
+                });
+
+                // 2. 管理者パスキー設定のリアルタイム購読
+                const settingsDocRef = doc(db, FIRESTORE_COLLECTION, FIRESTORE_DOC_SETTINGS);
+                unsubscribeSettings = onSnapshot(settingsDocRef, (snapshot) => {
+                    if (snapshot.exists()) {
+                        const sData = snapshot.data();
+                        if (sData && sData.passkey) {
+                            ADMIN_PASSKEY = sData.passkey;
+                            localStorage.setItem(STORAGE_KEY_PASS, ADMIN_PASSKEY);
+                            const disp = document.getElementById('current-passkey-display');
+                            if (disp) disp.textContent = ADMIN_PASSKEY;
+                        }
+                    }
+                });
+
+            } catch (err) {
+                console.error("Firebase init error:", err);
+                firebaseConnected = false;
+                updateFirebaseStatusUI("error", err.message);
+            }
+        }
+
+        function updateFirebaseStatusUI(state, detail = "") {
+            const badge = document.getElementById('firebase-status-badge');
+            const liveIndicator = document.getElementById('live-sync-indicator');
+            const footerInfo = document.getElementById('storage-mode-footer');
+
+            if (state === "connected") {
+                badge.className = "px-3 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold";
+                badge.textContent = `🟢 Firebase リアルタイム同期中 (${FIREBASE_CONFIG.projectId})`;
+                liveIndicator.classList.remove('hidden');
+                liveIndicator.classList.add('inline-flex');
+                footerInfo.textContent = `データソース: Firebase Firestore (${FIREBASE_CONFIG.projectId}) リアルタイム同期中`;
+            } else if (state === "error") {
+                badge.className = "px-3 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-bold";
+                badge.textContent = `🔴 接続エラー（Firestoreルールまたは設定を確認）`;
+                liveIndicator.classList.add('hidden');
+                liveIndicator.classList.remove('inline-flex');
+                footerInfo.textContent = `接続エラー: ${detail}`;
+            } else {
+                badge.className = "px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold";
+                badge.textContent = "🟡 ローカルモード（Firebase未設定）";
+                liveIndicator.classList.add('hidden');
+                liveIndicator.classList.remove('inline-flex');
+                footerInfo.textContent = "データソース: ローカルストレージ（Firebase未接続）";
+            }
+        }
+
+        // Firestore へクイズ配列を保存する共通関数
+        async function syncQuizToFirestore(questionsArray, isSilent = false) {
+            // ローカルにもバックアップ
+            try {
+                localStorage.setItem(STORAGE_KEY_QUIZ, JSON.stringify(questionsArray));
+            } catch (e) {}
+
+            if (!db) {
+                if (!isSilent) {
+                    showAdminToast("ローカルに保存しました。（全訪問者へ即時公開するには「Firebase接続設定」を行ってください）");
+                }
+                return;
+            }
+
+            try {
+                const quizDocRef = doc(db, FIRESTORE_COLLECTION, FIRESTORE_DOC_QUIZ);
+                await setDoc(quizDocRef, {
+                    questions: questionsArray,
+                    updatedAt: new Date().toISOString()
+                });
+                if (!isSilent) {
+                    showAdminToast("✅ Firebaseに保存しました！全ユーザーに即時反映されます。");
+                }
+            } catch (err) {
+                console.error("Firestore save error:", err);
+                showAdminToast(`❌ Firebase保存エラー: ${err.message}（Firestoreのセキュリティルールで読み書きが許可されているか確認してください）`);
+            }
+        }
+
+        function updateTotalBadges() {
+            const el = document.getElementById('total-questions-badge');
+            if (el) el.textContent = quizData.length;
+        }
+
+        // ==================== クイズ進行ロジック ====================
+        window.resetToTitle = function() {
+            screenTitle.classList.remove('hidden');
+            screenQuiz.classList.add('hidden');
+            screenResult.classList.add('hidden');
+            headerProgress.classList.add('hidden');
+            headerProgress.classList.remove('flex');
+            updateTotalBadges();
+        };
+
+        window.startQuiz = function() {
+            if (quizData.length === 0) return;
+            currentQuestionIndex = 0;
+            userAnswers = [];
+            screenTitle.classList.add('hidden');
+            screenResult.classList.add('hidden');
+            screenQuiz.classList.remove('hidden');
+            headerProgress.classList.remove('hidden');
+            headerProgress.classList.add('flex');
+            loadQuestion(currentQuestionIndex);
+        };
+
+        function loadQuestion(index) {
+            const q = quizData[index];
+            const total = quizData.length;
+
+            const pct = ((index + 1) / total) * 100;
+            progressBar.style.width = `${pct}%`;
+            progressText.textContent = `${index + 1}/${total}`;
+
+            document.getElementById('q-number-badge').textContent = `Q${index + 1}`;
+            document.getElementById('q-title').textContent = q.title;
+            document.getElementById('q-difficulty-badge').textContent = q.difficulty || "標準";
+            document.getElementById('q-category-badge').textContent = q.category || "画像観察";
+            document.getElementById('q-hint').textContent = q.hint || "細部を拡大して違和感や自然な質感を観察しましょう。";
+
+            document.getElementById('answer-buttons-area').classList.remove('hidden');
+            document.getElementById('feedback-area').classList.add('hidden');
+            magnifierLens.classList.add('hidden');
+
+            if (q.imageUrl && q.imageUrl.trim() !== "") {
+                isUsingExternalImage = true;
+                canvas.classList.add('hidden');
+                imgEl.classList.remove('hidden');
+                if (q.imageUrl.startsWith('data:')) {
+                    imgEl.removeAttribute('crossorigin');
+                } else {
+                    imgEl.setAttribute('crossorigin', 'anonymous');
+                }
+                imgEl.src = q.imageUrl;
+            } else {
+                isUsingExternalImage = false;
+                imgEl.classList.add('hidden');
+                canvas.classList.remove('hidden');
+                renderCanvasScene(q.renderType || 'ai_signboard');
+            }
+        }
+
+        window.handleImageError = function() {
+            const q = quizData[currentQuestionIndex];
+            if (imgEl.hasAttribute('crossorigin')) {
+                imgEl.removeAttribute('crossorigin');
+                imgEl.src = q.imageUrl;
+                return;
+            }
+            isUsingExternalImage = false;
+            imgEl.classList.add('hidden');
+            canvas.classList.remove('hidden');
+            renderCanvasScene(q.renderType || 'real_table');
+        };
+
+        window.submitAnswer = function(userGuessIsAI) {
+            // すでに回答済みの場合は無視
+            if (!document.getElementById('feedback-area').classList.contains('hidden')) return;
+
+            const q = quizData[currentQuestionIndex];
+            const isCorrect = (userGuessIsAI === q.isAI);
+
+            userAnswers.push({
+                question: q,
+                userGuessIsAI: userGuessIsAI,
+                isCorrect: isCorrect
+            });
+
+            document.getElementById('answer-buttons-area').classList.add('hidden');
+            document.getElementById('feedback-area').classList.remove('hidden');
+
+            const iconBox = document.getElementById('feedback-icon');
+            const resultText = document.getElementById('feedback-result-text');
+            const answerBadge = document.getElementById('feedback-answer-badge');
+
+            if (isCorrect) {
+                iconBox.className = "w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 bg-emerald-500/20 text-emerald-400 border border-emerald-500/40";
+                iconBox.innerHTML = `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>`;
+                resultText.textContent = "見破り成功！正解です";
+                resultText.className = "text-xl font-black tracking-tight text-emerald-400";
+            } else {
+                iconBox.className = "w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 bg-rose-500/20 text-rose-400 border border-rose-500/40";
+                iconBox.innerHTML = `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M6 18L18 6M6 6l12 12"/></svg>`;
+                resultText.textContent = "惜しい！不正解です";
+                resultText.className = "text-xl font-black tracking-tight text-rose-400";
+            }
+
+            if (q.isAI) {
+                answerBadge.textContent = "正体：AI生成画像";
+                answerBadge.className = "px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30";
+            } else {
+                answerBadge.textContent = "正体：本物の写真";
+                answerBadge.className = "px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+            }
+
+            document.getElementById('feedback-explanation').textContent = q.explanation;
+
+            const cpWrapper = document.getElementById('feedback-checkpoints-wrapper');
+            const ul = document.getElementById('feedback-checkpoints');
+            ul.innerHTML = "";
+            if (q.checkpoints && q.checkpoints.length > 0) {
+                cpWrapper.classList.remove('hidden');
+                q.checkpoints.forEach(point => {
+                    const li = document.createElement('li');
+                    li.className = "flex items-start gap-2";
+                    li.innerHTML = `<span class="text-cyan-400 font-bold mt-0.5">•</span><span>${escapeHTML(point)}</span>`;
+                    ul.appendChild(li);
+                });
+            } else {
+                cpWrapper.classList.add('hidden');
+            }
+
+            const nextBtnText = document.getElementById('btn-next-text');
+            nextBtnText.textContent = (currentQuestionIndex === quizData.length - 1) ? "結果発表を見る" : "次の問題へ";
+        };
+
+        window.nextQuestion = function() {
+            if (currentQuestionIndex < quizData.length - 1) {
+                currentQuestionIndex++;
+                loadQuestion(currentQuestionIndex);
+            } else {
+                showResults();
+            }
+        };
+
+        function setupKeyboardShortcuts() {
+            window.addEventListener('keydown', (e) => {
+                // モーダルや入力欄フォーカス中は無効
+                if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+                if (!document.getElementById('admin-dashboard').classList.contains('hidden')) return;
+                if (!document.getElementById('modal-passkey').classList.contains('hidden')) return;
+                if (screenQuiz.classList.contains('hidden')) return;
+
+                const isAnswered = !document.getElementById('feedback-area').classList.contains('hidden');
+                if (!isAnswered) {
+                    if (e.key === '1') submitAnswer(true);
+                    if (e.key === '2') submitAnswer(false);
+                } else {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        nextQuestion();
+                    }
+                }
+            });
+        }
+
+        function showResults() {
+            screenQuiz.classList.add('hidden');
+            screenResult.classList.remove('hidden');
+
+            const total = quizData.length;
+            const score = userAnswers.filter(a => a.isCorrect).length;
+            const ratio = score / total;
+
+            document.getElementById('result-score').textContent = score;
+            document.getElementById('result-total').textContent = total;
+
+            const rankBadge = document.getElementById('result-rank-badge');
+            const comment = document.getElementById('result-comment');
+
+            if (ratio === 1) {
+                rankBadge.textContent = "Sランク：伝説のAI鑑識官";
+                rankBadge.className = "text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 mb-2";
+                comment.textContent = "全問正解！完璧な観察眼です。AI特有の違和感と本物の写真のディテールを完全に見抜きました。";
+            } else if (ratio >= 0.7) {
+                rankBadge.textContent = "Aランク：上級デジタル探偵";
+                rankBadge.className = "text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 to-indigo-400 mb-2";
+                comment.textContent = "素晴らしい成績です！多くの特徴を正確に捉えています。細部のチェックを習慣にすれば完璧です。";
+            } else if (ratio >= 0.4) {
+                rankBadge.textContent = "Bランク：見習いウォッチャー";
+                rankBadge.className = "text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 to-teal-400 mb-2";
+                comment.textContent = "まずまずの直感力です！ルーペで文字や影の向き、質感のランダムさを拡大観察すると正答率がグッと上がります。";
+            } else {
+                rankBadge.textContent = "Cランク：AIイリュージョンの虜";
+                rankBadge.className = "text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-rose-300 to-pink-400 mb-2";
+                comment.textContent = "最新のAIは本当に巧妙ですよね！解説のポイントを意識して再挑戦してみましょう。";
+            }
+
+            const reviewList = document.getElementById('result-review-list');
+            reviewList.innerHTML = "";
+            userAnswers.forEach((item, idx) => {
+                const div = document.createElement('div');
+                div.className = "p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center justify-between gap-3";
+                
+                const statusBadge = item.isCorrect
+                    ? `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 text-xs font-bold shrink-0">正解</span>`
+                    : `<span class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-400 text-xs font-bold shrink-0">不正解</span>`;
+
+                const typeLabel = item.question.isAI
+                    ? `<span class="text-rose-400 font-semibold">AI画像</span>`
+                    : `<span class="text-emerald-400 font-semibold">本物の写真</span>`;
+
+                div.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="text-xs font-bold text-slate-500">Q${idx + 1}</span>
+                        <div class="truncate">
+                            <div class="text-sm font-bold text-white truncate">${escapeHTML(item.question.title)}</div>
+                            <div class="text-xs text-slate-400">正体: ${typeLabel}</div>
+                        </div>
+                    </div>
+                    ${statusBadge}
+                `;
+                reviewList.appendChild(div);
+            });
+        }
+
+        // ==================== 隠しボタン＆パスキー認証・管理者機能 ====================
+        window.handleSecretTrigger = function() {
+            secretClickCount++;
+            clearTimeout(secretClickTimer);
+            if (secretClickCount >= 5) {
+                secretClickCount = 0;
+                openPasskeyModal();
+            } else {
+                secretClickTimer = setTimeout(() => {
+                    secretClickCount = 0;
+                }, 2500);
+            }
+        };
+
+        window.openPasskeyModal = function() {
+            document.getElementById('input-passkey').value = "";
+            document.getElementById('passkey-error-msg').classList.add('hidden');
+            document.getElementById('modal-passkey').classList.remove('hidden');
+            setTimeout(() => document.getElementById('input-passkey').focus(), 50);
+        };
+
+        window.closePasskeyModal = function() {
+            document.getElementById('modal-passkey').classList.add('hidden');
+        };
+
+        window.verifyPasskey = function(e) {
+            e.preventDefault();
+            const val = document.getElementById('input-passkey').value;
+            if (val === ADMIN_PASSKEY) {
+                closePasskeyModal();
+                openAdminDashboard();
+            } else {
+                document.getElementById('passkey-error-msg').classList.remove('hidden');
+            }
+        };
+
+        window.openAdminDashboard = function() {
+            document.getElementById('current-passkey-display').textContent = ADMIN_PASSKEY;
+            renderAdminQuestionList();
+            document.getElementById('admin-dashboard').classList.remove('hidden');
+        };
+
+        window.closeAdminDashboard = function() {
+            document.getElementById('admin-dashboard').classList.add('hidden');
+            resetToTitle();
+        };
+
+        function showAdminToast(msg) {
+            const toast = document.getElementById('admin-toast');
+            document.getElementById('admin-toast-text').textContent = msg;
+            toast.classList.remove('hidden');
+        }
+
+        // Firebase接続設定モーダル操作
+        window.openFirebaseConfigModal = function() {
+            const textarea = document.getElementById('input-firebase-snippet');
+            document.getElementById('firebase-parse-error').classList.add('hidden');
+            if (FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey) {
+                textarea.value = JSON.stringify(FIREBASE_CONFIG, null, 2);
+            } else {
+                textarea.value = "";
+            }
+            document.getElementById('modal-firebase-config').classList.remove('hidden');
+        };
+
+        window.closeFirebaseConfigModal = function() {
+            document.getElementById('modal-firebase-config').classList.add('hidden');
+        };
+
+        window.saveFirebaseConfigFromUI = async function(e) {
+            e.preventDefault();
+            const raw = document.getElementById('input-firebase-snippet').value.trim();
+            const errEl = document.getElementById('firebase-parse-error');
+            errEl.classList.add('hidden');
+
+            try {
+                // JSスニペット ("const firebaseConfig = { ... };") から { ... } 部分を抽出してパース
+                const firstBrace = raw.indexOf('{');
+                const lastBrace = raw.lastIndexOf('}');
+                if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
+                    throw new Error("設定オブジェクト { ... } が見つかりません。");
+                }
+                const objLiteral = raw.slice(firstBrace, lastBrace + 1);
+                // 安全な評価でJSオブジェクトをパース（キーにクォートがない形式にも対応）
+                const parsed = (new Function("return (" + objLiteral + ")"))();
+
+                if (!parsed || !parsed.apiKey || !parsed.projectId) {
+                    throw new Error("apiKey と projectId が含まれているか確認してください。");
+                }
+
+                FIREBASE_CONFIG = {
+                    apiKey: parsed.apiKey || "",
+                    authDomain: parsed.authDomain || "",
+                    projectId: parsed.projectId || "",
+                    storageBucket: parsed.storageBucket || "",
+                    messagingSenderId: parsed.messagingSenderId || "",
+                    appId: parsed.appId || ""
+                };
+
+                localStorage.setItem(STORAGE_KEY_FB_CONFIG, JSON.stringify(FIREBASE_CONFIG));
+                closeFirebaseConfigModal();
+                showAdminToast("Firebaseに接続しています...");
+                await initFirebaseConnection();
+            } catch (err) {
+                errEl.textContent = "解析エラー: " + err.message;
+                errEl.classList.remove('hidden');
+            }
+        };
+
+        window.clearFirebaseConfig = async function() {
+            localStorage.removeItem(STORAGE_KEY_FB_CONFIG);
+            FIREBASE_CONFIG = { apiKey: "", authDomain: "", projectId: "", storageBucket: "", messagingSenderId: "", appId: "" };
+            await initFirebaseConnection();
+            closeFirebaseConfigModal();
+            showAdminToast("Firebaseの接続設定を解除し、ローカルモードに戻りました。");
+        };
+
+        window.seedDefaultToFirebase = async function() {
+            if (!db) {
+                showAdminToast("先に右上の「Firebase接続設定」からFirebaseプロジェクトを接続してください。");
+                openFirebaseConfigModal();
+                return;
+            }
+            await syncQuizToFirestore(quizData, false);
+        };
+
+        function renderAdminQuestionList() {
+            const container = document.getElementById('admin-question-list');
+            container.innerHTML = "";
+
+            quizData.forEach((q, idx) => {
+                const card = document.createElement('div');
+                card.className = "p-4 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4";
+                
+                const badge = q.isAI
+                    ? `<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[11px] font-bold">AI画像</span>`
+                    : `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold">本物の写真</span>`;
+
+                const sourceInfo = q.imageUrl
+                    ? (q.imageUrl.startsWith('data:') ? '画像埋め込み済' : '外部URL画像')
+                    : '内蔵デモ描画';
+
+                card.innerHTML = `
+                    <div class="flex items-start sm:items-center gap-3.5 min-w-0">
+                        <div class="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center font-black text-sm text-cyan-400 shrink-0">
+                            Q${idx + 1}
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2 mb-1">
+                                <h4 class="font-bold text-sm text-white truncate">${escapeHTML(q.title)}</h4>
+                                ${badge}
+                                <span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">${escapeHTML(q.difficulty || '標準')}</span>
+                                <span class="text-[11px] text-slate-500 font-mono">[${sourceInfo}]</span>
+                            </div>
+                            <p class="text-xs text-slate-400 truncate">${escapeHTML(q.explanation)}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                        <button onclick="moveQuestion(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-slate-300 text-xs" title="上へ移動">↑</button>
+                        <button onclick="moveQuestion(${idx}, 1)" ${idx === quizData.length - 1 ? 'disabled' : ''} class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-slate-300 text-xs" title="下へ移動">↓</button>
+                        <button onclick="openQuestionEditor(${idx})" class="px-3 py-2 rounded-lg bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 text-xs font-bold transition-colors">編集</button>
+                        <button onclick="deleteQuestion(${idx})" class="px-3 py-2 rounded-lg bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/30 text-xs font-bold transition-colors">削除</button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        window.moveQuestion = async function(idx, dir) {
+            const target = idx + dir;
+            if (target < 0 || target >= quizData.length) return;
+            const temp = quizData[idx];
+            quizData[idx] = quizData[target];
+            quizData[target] = temp;
+            renderAdminQuestionList();
+            await syncQuizToFirestore(quizData, false);
+        };
+
+        window.deleteQuestion = async function(idx) {
+            if (quizData.length <= 1) {
+                showAdminToast("最低1問は残す必要があります。");
+                return;
+            }
+            quizData.splice(idx, 1);
+            renderAdminQuestionList();
+            await syncQuizToFirestore(quizData, false);
+        };
+
+        window.openQuestionEditor = function(idx) {
+            document.getElementById('edit-index').value = idx;
+            const modalTitle = document.getElementById('editor-modal-title');
+
+            if (idx === -1) {
+                modalTitle.textContent = "新しい問題を追加";
+                document.getElementById('edit-title').value = "";
+                document.getElementById('edit-isAI').value = "false";
+                document.getElementById('edit-imageUrl').value = "";
+                document.getElementById('edit-category').value = "質感・ディテール観察";
+                document.getElementById('edit-difficulty').value = "中級";
+                document.getElementById('edit-hint').value = "";
+                document.getElementById('edit-explanation').value = "";
+                document.getElementById('edit-checkpoints').value = "";
+            } else {
+                const q = quizData[idx];
+                modalTitle.textContent = `問題 Q${idx + 1} の編集`;
+                document.getElementById('edit-title').value = q.title;
+                document.getElementById('edit-isAI').value = q.isAI ? "true" : "false";
+                document.getElementById('edit-imageUrl').value = q.imageUrl || "";
+                document.getElementById('edit-category').value = q.category || "";
+                document.getElementById('edit-difficulty').value = q.difficulty || "中級";
+                document.getElementById('edit-hint').value = q.hint || "";
+                document.getElementById('edit-explanation').value = q.explanation || "";
+                document.getElementById('edit-checkpoints').value = (q.checkpoints || []).join("\n");
+            }
+            updateEditorPreview();
+            document.getElementById('modal-question-editor').classList.remove('hidden');
+        };
+
+        window.closeQuestionEditor = function() {
+            document.getElementById('modal-question-editor').classList.add('hidden');
+        };
+
+        window.updateEditorPreview = function() {
+            const url = document.getElementById('edit-imageUrl').value.trim();
+            const img = document.getElementById('edit-preview-img');
+            const empty = document.getElementById('edit-preview-empty');
+            if (url) {
+                img.src = url;
+                img.classList.remove('hidden');
+                empty.classList.add('hidden');
+            } else {
+                img.classList.add('hidden');
+                empty.classList.remove('hidden');
+            }
+        };
+
+        // ローカル画像選択時の自動リサイズ＆軽量JPEG圧縮（Firestore 1MB制限内に収める）
+        window.handleLocalImageUpload = function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const tempImg = new Image();
+                tempImg.onload = function() {
+                    const maxW = 800;
+                    let w = tempImg.width;
+                    let h = tempImg.height;
+                    if (w > maxW) {
+                        h = Math.round((h * maxW) / w);
+                        w = maxW;
+                    }
+                    const offCanvas = document.createElement('canvas');
+                    offCanvas.width = w;
+                    offCanvas.height = h;
+                    const offCtx = offCanvas.getContext('2d');
+                    offCtx.drawImage(tempImg, 0, 0, w, h);
+
+                    // JPEG品質0.78で約80〜160KBに最適化
+                    const compressedDataUrl = offCanvas.toDataURL('image/jpeg', 0.78);
+                    document.getElementById('edit-imageUrl').value = compressedDataUrl;
+                    updateEditorPreview();
+                };
+                tempImg.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.saveQuestionFromEditor = async function(e) {
+            e.preventDefault();
+            const idx = parseInt(document.getElementById('edit-index').value, 10);
+            const checkpointsRaw = document.getElementById('edit-checkpoints').value
+                .split('\n')
+                .map(s => s.trim())
+                .filter(s => s.length > 0);
+
+            const newObj = {
+                id: idx === -1 ? Date.now() : quizData[idx].id,
+                title: document.getElementById('edit-title').value.trim(),
+                isAI: document.getElementById('edit-isAI').value === "true",
+                imageUrl: document.getElementById('edit-imageUrl').value.trim(),
+                renderType: idx === -1 ? "real_table" : (quizData[idx].renderType || "real_table"),
+                category: document.getElementById('edit-category').value.trim() || "細部観察",
+                difficulty: document.getElementById('edit-difficulty').value || "中級",
+                hint: document.getElementById('edit-hint').value.trim(),
+                explanation: document.getElementById('edit-explanation').value.trim(),
+                checkpoints: checkpointsRaw
+            };
+
+            if (idx === -1) {
+                quizData.push(newObj);
+            } else {
+                quizData[idx] = newObj;
+            }
+
+            renderAdminQuestionList();
+            closeQuestionEditor();
+            await syncQuizToFirestore(quizData, false);
+        };
+
+        window.updatePasskey = async function() {
+            const newPass = document.getElementById('new-passkey-input').value.trim();
+            if (newPass.length < 4) {
+                showAdminToast("パスキーは4文字以上で設定してください。");
+                return;
+            }
+            ADMIN_PASSKEY = newPass;
+            localStorage.setItem(STORAGE_KEY_PASS, ADMIN_PASSKEY);
+            document.getElementById('current-passkey-display').textContent = ADMIN_PASSKEY;
+            document.getElementById('new-passkey-input').value = "";
+
+            if (db) {
+                try {
+                    await setDoc(doc(db, FIRESTORE_COLLECTION, FIRESTORE_DOC_SETTINGS), {
+                        passkey: ADMIN_PASSKEY,
+                        updatedAt: new Date().toISOString()
+                    });
+                    showAdminToast("✅ パスキーを変更し、Firebaseにも同期しました！");
+                } catch (err) {
+                    showAdminToast("ローカルパスキーは変更しましたが、Firebase同期に失敗しました: " + err.message);
+                }
+            } else {
+                showAdminToast("パスキーを変更しました。");
+            }
+        };
+
+        window.resetToDefaultData = async function() {
+            localStorage.removeItem(STORAGE_KEY_QUIZ);
+            quizData = JSON.parse(JSON.stringify(DEFAULT_QUIZ_DATA));
+            renderAdminQuestionList();
+            await syncQuizToFirestore(quizData, false);
+        };
+
+        // JSONエクスポート・インポート
+        window.exportJSON = function() {
+            const blob = new Blob([JSON.stringify(quizData, null, 2)], { type: "application/json" });
+            triggerDownload(blob, "ai_quiz_backup.json");
+            showAdminToast("バックアップ用JSONファイルをダウンロードしました。");
+        };
+
+        window.importJSON = function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        quizData = parsed;
+                        renderAdminQuestionList();
+                        await syncQuizToFirestore(quizData, false);
+                    } else {
+                        showAdminToast("無効なJSONデータ形式です。");
+                    }
+                } catch (err) {
+                    showAdminToast("JSONの読み込みに失敗しました。");
+                }
+            };
+            reader.readAsText(file);
+        };
+
+        // ★ 設定済みHTMLの書き出し（Firebase設定＆最新問題データを埋め込んだ単一HTML生成）
+        window.exportUpdatedHTML = function() {
+            const docClone = document.documentElement.cloneNode(true);
+
+            const adminDash = docClone.querySelector('#admin-dashboard');
+            if (adminDash) adminDash.classList.add('hidden');
+            const editorModal = docClone.querySelector('#modal-question-editor');
+            if (editorModal) editorModal.classList.add('hidden');
+            const fbModal = docClone.querySelector('#modal-firebase-config');
+            if (fbModal) fbModal.classList.add('hidden');
+            const passkeyModal = docClone.querySelector('#modal-passkey');
+            if (passkeyModal) passkeyModal.classList.add('hidden');
+
+            const sTitle = docClone.querySelector('#screen-title');
+            if (sTitle) sTitle.classList.remove('hidden');
+            const sQuiz = docClone.querySelector('#screen-quiz');
+            if (sQuiz) sQuiz.classList.add('hidden');
+            const sResult = docClone.querySelector('#screen-result');
+            if (sResult) sResult.classList.add('hidden');
+            const hProg = docClone.querySelector('#header-progress');
+            if (hProg) {
+                hProg.classList.add('hidden');
+                hProg.classList.remove('flex');
+            }
+            const totalBadge = docClone.querySelector('#total-questions-badge');
+            if (totalBadge) totalBadge.textContent = quizData.length;
+
+            const configScript = docClone.querySelector('#app-config-script');
+            if (configScript) {
+                const safePasskey = JSON.stringify(ADMIN_PASSKEY);
+                const safeFbConfig = JSON.stringify(FIREBASE_CONFIG, null, 8);
+                const safeQuizJson = JSON.stringify(quizData, null, 4);
+                configScript.textContent = `
+        // ★ 管理者パスキー設定
+        let ADMIN_PASSKEY = ${safePasskey};
+
+        // ★ Firebase プロジェクト設定（全訪問者が自動でリアルタイム同期に接続）
+        let FIREBASE_CONFIG = ${safeFbConfig};
+
+        // ★ 初期クイズデータ
+        const DEFAULT_QUIZ_DATA = ${safeQuizJson};
+    `;
+            }
+
+            const finalHtml = "<!DOCTYPE html>\n" + docClone.outerHTML;
+            const blob = new Blob([finalHtml], { type: "text/html;charset=utf-8" });
+            triggerDownload(blob, "ai_vs_real_quiz.html");
+            showAdminToast("Firebase接続設定入りの公開用HTML（ai_vs_real_quiz.html）を書き出しました！");
+        };
+
+        function triggerDownload(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function escapeHTML(str) {
+            if (!str) return "";
+            return str.replace(/[&<>"']/g, function(m) {
+                return ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;'
+                })[m];
+            });
+        }
+
+        // ==================== 2.5倍拡大ルーペ（虫眼鏡）機能 ====================
+        window.toggleZoomMode = function() {
+            zoomEnabled = !zoomEnabled;
+            const btnText = document.getElementById('zoom-btn-text');
+            const guidePill = document.getElementById('zoom-guide-pill');
+            if (zoomEnabled) {
+                btnText.textContent = "ルーペ: ON";
+                guidePill.classList.remove('hidden');
+            } else {
+                btnText.textContent = "ルーペ: OFF";
+                guidePill.classList.add('hidden');
+                magnifierLens.classList.add('hidden');
+            }
+        };
+
+        function setupMagnifierEvents() {
+            const updateMagnifier = (clientX, clientY) => {
+                if (!zoomEnabled) return;
+                const rect = viewport.getBoundingClientRect();
+                const x = clientX - rect.left;
+                const y = clientY - rect.top;
+
+                if (x < 0 || y < 0 || x > rect.width || y > rect.height) {
+                    magnifierLens.classList.add('hidden');
+                    return;
+                }
+
+                magnifierLens.classList.remove('hidden');
+                const lensW = magnifierLens.offsetWidth;
+                const lensH = magnifierLens.offsetHeight;
+
+                magnifierLens.style.left = `${x - lensW / 2}px`;
+                magnifierLens.style.top = `${y - lensH / 2}px`;
+
+                const zoomFactor = 2.5;
+                magCanvas.width = lensW;
+                magCanvas.height = lensH;
+                magCtx.clearRect(0, 0, lensW, lensH);
+
+                const sourceEl = isUsingExternalImage ? imgEl : canvas;
+                const srcW = isUsingExternalImage ? imgEl.naturalWidth : canvas.width;
+                const srcH = isUsingExternalImage ? imgEl.naturalHeight : canvas.height;
+
+                if (!srcW || !srcH) return;
+
+                const scale = Math.min(rect.width / srcW, rect.height / srcH);
+                const renderedW = srcW * scale;
+                const renderedH = srcH * scale;
+                const offsetX = (rect.width - renderedW) / 2;
+                const offsetY = (rect.height - renderedH) / 2;
+
+                const imgX = (x - offsetX) / scale;
+                const imgY = (y - offsetY) / scale;
+
+                const sampleW = (lensW / zoomFactor) / scale;
+                const sampleH = (lensH / zoomFactor) / scale;
+
+                try {
+                    magCtx.drawImage(
+                        sourceEl,
+                        imgX - sampleW / 2,
+                        imgY - sampleH / 2,
+                        sampleW,
+                        sampleH,
+                        0,
+                        0,
+                        lensW,
+                        lensH
+                    );
+                } catch (e) {
+                    magnifierLens.classList.add('hidden');
+                }
+            };
+
+            viewport.addEventListener('mousemove', (e) => updateMagnifier(e.clientX, e.clientY));
+            viewport.addEventListener('mouseleave', () => magnifierLens.classList.add('hidden'));
+
+            viewport.addEventListener('touchstart', (e) => {
+                if (e.touches.length > 0) updateMagnifier(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            viewport.addEventListener('touchmove', (e) => {
+                if (e.touches.length > 0) updateMagnifier(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            viewport.addEventListener('touchend', () => magnifierLens.classList.add('hidden'));
+        }
+
+        // ==================== 内蔵Canvasシミュレーション描画エンジン ====================
+        function renderCanvasScene(type) {
+            const W = 960;
+            const H = 600;
+            canvas.width = W;
+            canvas.height = H;
+            ctx.save();
+            ctx.clearRect(0, 0, W, H);
+
+            switch (type) {
+                case 'ai_signboard': drawAISignboard(ctx, W, H); break;
+                case 'real_table': drawRealTable(ctx, W, H); break;
+                case 'ai_reflection': drawAIReflection(ctx, W, H); break;
+                case 'ai_hand': drawAIHand(ctx, W, H); break;
+                case 'real_architecture': drawRealArchitecture(ctx, W, H); break;
+                case 'ai_fence': drawAIFence(ctx, W, H); break;
+                case 'real_street': drawRealStreet(ctx, W, H); break;
+                default: drawAISignboard(ctx, W, H);
+            }
+
+            addSubtleGrain(ctx, W, H, type.startsWith('real') ? 10 : 4);
+            ctx.restore();
+        }
+
+        function drawAISignboard(ctx, W, H) {
+            const bg = ctx.createLinearGradient(0, 0, 0, H);
+            bg.addColorStop(0, '#090d16');
+            bg.addColorStop(1, '#1a1f35');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, W, H);
+
+            const bokehs = [
+                {x: 140, y: 120, r: 35, c: 'rgba(255, 180, 80, 0.25)'},
+                {x: 820, y: 150, r: 45, c: 'rgba(56, 189, 248, 0.2)'},
+                {x: 760, y: 420, r: 30, c: 'rgba(244, 63, 94, 0.22)'},
+                {x: 180, y: 460, r: 40, c: 'rgba(251, 191, 36, 0.18)'}
+            ];
+            bokehs.forEach(b => {
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+                ctx.fillStyle = b.c;
+                ctx.fill();
+            });
+
+            ctx.fillStyle = '#231c24';
+            ctx.fillRect(220, 70, 520, 530);
+            ctx.strokeStyle = '#161117';
+            ctx.lineWidth = 2;
+            for (let y = 90; y < 600; y += 28) {
+                ctx.beginPath();
+                ctx.moveTo(220, y);
+                ctx.lineTo(740, y);
+                ctx.stroke();
+            }
+
+            ctx.save();
+            ctx.shadowColor = 'rgba(244, 63, 94, 0.6)';
+            ctx.shadowBlur = 28;
+            ctx.fillStyle = '#111827';
+            ctx.strokeStyle = '#fb7185';
+            ctx.lineWidth = 6;
+            roundRect(ctx, 280, 140, 400, 210, 20, true, true);
+            ctx.restore();
+
+            ctx.save();
+            ctx.shadowColor = '#f43f5e';
+            ctx.shadowBlur = 15;
+            ctx.fillStyle = '#ffe4e6';
+            ctx.font = 'bold 54px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('COFFΞE & BΛK3', 480, 225);
+
+            ctx.shadowColor = '#38bdf8';
+            ctx.shadowBlur = 10;
+            ctx.fillStyle = '#bae6fd';
+            ctx.font = '600 22px monospace';
+            ctx.fillText('OP3N 24H • R0ASTΞD BΣANS', 480, 285);
+
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(480, 318, 16, 0.1 * Math.PI, 0.85 * Math.PI);
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.fillStyle = 'rgba(253, 224, 71, 0.15)';
+            ctx.fillRect(290, 390, 380, 180);
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 8;
+            ctx.strokeRect(290, 390, 380, 180);
+        }
+
+        function drawRealTable(ctx, W, H) {
+            const wall = ctx.createLinearGradient(0, 0, W, H);
+            wall.addColorStop(0, '#f1f5f9');
+            wall.addColorStop(1, '#cbd5e1');
+            ctx.fillStyle = wall;
+            ctx.fillRect(0, 0, W, H);
+
+            ctx.fillStyle = '#85583f';
+            ctx.fillRect(0, 340, W, 260);
+            ctx.fillStyle = 'rgba(30, 20, 15, 0.28)';
+            ctx.beginPath();
+            ctx.ellipse(470, 445, 95, 24, 0.15, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = 'rgba(224, 242, 254, 0.65)';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(330, 240); ctx.lineTo(430, 240);
+            ctx.lineTo(418, 435); ctx.lineTo(342, 435);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+
+        function drawAIReflection(ctx, W, H) {
+            const horizon = 320;
+            const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+            sky.addColorStop(0, '#1e1b4b');
+            sky.addColorStop(0.6, '#9d174d');
+            sky.addColorStop(1, '#f97316');
+            ctx.fillStyle = sky;
+            ctx.fillRect(0, 0, W, horizon);
+
+            const water = ctx.createLinearGradient(0, horizon, 0, H);
+            water.addColorStop(0, '#c2410c');
+            water.addColorStop(0.5, '#4c1d95');
+            water.addColorStop(1, '#0f172a');
+            ctx.fillStyle = water;
+            ctx.fillRect(0, horizon, W, H - horizon);
+
+            // 空の三日月（水面に映っていない矛盾）
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath(); ctx.arc(740, 95, 26, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#3b185f';
+            ctx.beginPath(); ctx.arc(750, 88, 22, 0, Math.PI * 2); ctx.fill();
+
+            // 時計塔（上：3時）
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(420, 110, 120, 210);
+            ctx.beginPath(); ctx.moveTo(410, 110); ctx.lineTo(480, 40); ctx.lineTo(550, 110); ctx.closePath(); ctx.fill();
+
+            ctx.fillStyle = '#fef3c7';
+            ctx.beginPath(); ctx.arc(480, 165, 34, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(480, 165); ctx.lineTo(480, 138);
+            ctx.moveTo(480, 165); ctx.lineTo(504, 165);
+            ctx.stroke();
+
+            // 水面の時計塔（針の向きが矛盾）
+            ctx.save();
+            ctx.globalAlpha = 0.7;
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(420, horizon, 120, 210);
+            ctx.beginPath(); ctx.moveTo(410, horizon + 210); ctx.lineTo(480, horizon + 275); ctx.lineTo(550, horizon + 210); ctx.closePath(); ctx.fill();
+
+            ctx.fillStyle = '#fde68a';
+            ctx.beginPath(); ctx.arc(480, horizon + 155, 34, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(480, horizon + 155); ctx.lineTo(460, horizon + 175);
+            ctx.moveTo(480, horizon + 155); ctx.lineTo(502, horizon + 140);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawAIHand(ctx, W, H) {
+            const bg = ctx.createRadialGradient(W/2, H/2, 50, W/2, H/2, 550);
+            bg.addColorStop(0, '#334155');
+            bg.addColorStop(1, '#0f172a');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, W, H);
+
+            ctx.fillStyle = '#e0ac69';
+            ctx.strokeStyle = '#8d5524';
+            ctx.lineWidth = 3;
+
+            ctx.beginPath(); ctx.roundRect(410, 390, 140, 220, 20); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.ellipse(480, 350, 95, 85, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+            const fingers = [
+                { x: 365, y: 345, w: 32, h: 95, angle: -0.65 },
+                { x: 405, y: 215, w: 26, h: 125, angle: -0.22 },
+                { x: 445, y: 195, w: 26, h: 140, angle: -0.08 },
+                { x: 485, y: 192, w: 26, h: 142, angle: 0.04 },
+                { x: 525, y: 205, w: 25, h: 130, angle: 0.16 },
+                { x: 562, y: 235, w: 23, h: 105, angle: 0.30 }
+            ];
+
+            fingers.forEach(f => {
+                ctx.save();
+                ctx.translate(f.x, f.y + f.h / 2);
+                ctx.rotate(f.angle);
+                ctx.fillStyle = '#e0ac69';
+                ctx.strokeStyle = '#8d5524';
+                ctx.lineWidth = 3;
+                roundRect(ctx, -f.w / 2, -f.h / 2, f.w, f.h, 13, true, true);
+                ctx.fillStyle = '#f1c27d';
+                roundRect(ctx, -f.w / 2 + 5, -f.h / 2 + 6, f.w - 10, 18, 6, true, false);
+                ctx.restore();
+            });
+        }
+
+        function drawRealArchitecture(ctx, W, H) {
+            ctx.fillStyle = '#0284c7'; ctx.fillRect(0, 0, W, H);
+            ctx.fillStyle = '#f8fafc'; ctx.fillRect(140, 60, 680, 540);
+            ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2;
+            for (let x = 140; x <= 820; x += 40) { ctx.beginPath(); ctx.moveTo(x, 60); ctx.lineTo(x, 600); ctx.stroke(); }
+            for (let y = 60; y <= 600; y += 40) { ctx.beginPath(); ctx.moveTo(140, y); ctx.lineTo(820, y); ctx.stroke(); }
+        }
+
+        function drawAIFence(ctx, W, H) {
+            ctx.fillStyle = '#15803d'; ctx.fillRect(0, 0, W, H);
+            ctx.fillStyle = '#94a3b8'; ctx.fillRect(0, 160, 460, 14);
+            ctx.fillStyle = '#94a3b8'; ctx.fillRect(500, 235, 460, 14);
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath(); ctx.arc(480, 220, 62, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.roundRect(350, 295, 260, 310, 70); ctx.fill();
+        }
+
+        function drawRealStreet(ctx, W, H) {
+            ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, W, H);
+        }
+
+        function roundRect(ctx, x, y, width, height, radius, fill, stroke) {
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.lineTo(x + width - radius, y);
+            ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+            ctx.lineTo(x + width, y + height - radius);
+            ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+            ctx.lineTo(x + radius, y + height);
+            ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+            ctx.lineTo(x, y + radius);
+            ctx.quadraticCurveTo(x, y, x + radius, y);
+            ctx.closePath();
+            if (fill) ctx.fill();
+            if (stroke) ctx.stroke();
+        }
+
+        function addSubtleGrain(ctx, W, H, intensity) {
+            const imgData = ctx.getImageData(0, 0, W, H);
+            const data = imgData.data;
+            for (let i = 0; i < data.length; i += 16) {
+                const noise = (Math.random() - 0.5) * intensity;
+                data[i] = Math.min(255, Math.max(0, data[i] + noise));
+                data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + noise));
+                data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + noise));
+            }
+            ctx.putImageData(imgData, 0, 0);
+        }
+    </script>
+</body>
+</html>
