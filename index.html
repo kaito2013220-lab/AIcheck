@@ -168,8 +168,8 @@
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-4">
         <div>
           <span class="text-xs font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">ADMIN MODE</span>
-          <h2 class="text-lg font-bold text-white mt-1">問題プール管理＆クラウド同期</h2>
-          <p class="text-xs text-slate-400">ここで登録した全問題の中から、プレイ時にランダム5問が出題されます。</p>
+          <h2 class="text-lg font-bold text-white mt-1">問題プール管理＆1問1ドキュメント同期</h2>
+          <p class="text-xs text-slate-400">各問題を `questions/{id}` の別ドキュメントとして保存するため、1MB制限に引っかかりにくくなっています。</p>
         </div>
         <button onclick="closeAdmin()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">
           閉じる ✕
@@ -179,17 +179,17 @@
       <!-- 一括同期ボタン -->
       <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
-          <p class="text-sm font-bold text-slate-200">Firebase Firestore 同期</p>
+          <p class="text-sm font-bold text-slate-200">Firebase Firestore 同期（個別ドキュメント方式）</p>
           <p id="cloudDetailText" class="text-xs text-slate-400">現在の登録数: 7問</p>
         </div>
         <button onclick="uploadAllToFirebase()" class="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm transition">
-          ☁️ 現在の全問題をFirebaseへ一括アップロード
+          ☁️ 現在の全問題を個別ドキュメントで一括同期
         </button>
       </div>
 
       <!-- 新規問題追加フォーム -->
       <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800 space-y-3">
-        <h3 class="text-sm font-bold text-sky-400">＋ 新しい問題を追加</h3>
+        <h3 class="text-sm font-bold text-sky-400">＋ 新しい問題を追加（単体ドキュメント保存）</h3>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs text-slate-400 mb-1">問題タイトル</label>
@@ -237,7 +237,7 @@
   <!-- フッター（5回クリックで管理者モード） -->
   <footer class="border-t border-slate-800/80 py-4 text-center text-xs text-slate-500">
     <span id="versionTrigger" class="cursor-pointer hover:text-slate-300 transition px-2 py-1">
-      AI vs REAL Quiz v2.2.0 (Random-5)
+      AI vs REAL Quiz v2.3.0 (Per-Doc)
     </span>
   </footer>
 
@@ -257,6 +257,7 @@
 
     const QUESTIONS_PER_SESSION = 5;
     const ADMIN_PASSKEY = "admin1234";
+    const MAX_DOC_BYTES = 1000000; // 安全マージン込みの1問上限目安（約1MB）
 
     // ==========================================
     // 2. デフォルト問題データ（全7問）
@@ -264,6 +265,7 @@
     const DEFAULT_QUESTIONS = [
       {
         id: "q1",
+        order: 1,
         title: "夕暮れのヨーロッパ石畳の路地",
         imageUrl: "https://images.unsplash.com/photo-1516483638261-f4dbaf036963?auto=format&fit=crop&w=960&q=80",
         isAi: false,
@@ -271,6 +273,7 @@
       },
       {
         id: "q2",
+        order: 2,
         title: "ネオンが反射する深夜の東京の路地",
         imageUrl: "https://images.unsplash.com/photo-1542051841857-5f90071e7989?auto=format&fit=crop&w=960&q=80",
         isAi: false,
@@ -278,6 +281,7 @@
       },
       {
         id: "q3",
+        order: 3,
         title: "朝霧に包まれる針葉樹の森と湖",
         imageUrl: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=960&q=80",
         isAi: false,
@@ -285,6 +289,7 @@
       },
       {
         id: "q4",
+        order: 4,
         title: "サイバーパンク風の未来都市ポートレート",
         imageUrl: "https://images.unsplash.com/photo-1635070041078-e363dbe005cb?auto=format&fit=crop&w=960&q=80",
         isAi: true,
@@ -292,6 +297,7 @@
       },
       {
         id: "q5",
+        order: 5,
         title: "幻想的なクリスタル洞窟の内部",
         imageUrl: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=960&q=80",
         isAi: true,
@@ -299,6 +305,7 @@
       },
       {
         id: "q6",
+        order: 6,
         title: "極彩色の抽象フルイドアート空間",
         imageUrl: "https://images.unsplash.com/photo-1634017839464-5c339ebe3cb4?auto=format&fit=crop&w=960&q=80",
         isAi: true,
@@ -306,6 +313,7 @@
       },
       {
         id: "q7",
+        order: 7,
         title: "宇宙空間に浮かぶ幾何学モノリス",
         imageUrl: "https://images.unsplash.com/photo-1620641788421-7a1c342ea42e?auto=format&fit=crop&w=960&q=80",
         isAi: true,
@@ -322,10 +330,18 @@
     let score = 0;
     let userAnswers = [];
     let db = null;
-    let isCloudRegistered = false;
+    let hasSeededDefaults = false;
+
+    function getQuestionsCollection() {
+      return db.collection("ai_quiz_app").doc("main_quiz").collection("questions");
+    }
+
+    function estimateByteSize(obj) {
+      return new Blob([JSON.stringify(obj)]).size;
+    }
 
     // ==========================================
-    // 4. Firebase 初期化 & リアルタイム同期
+    // 4. Firebase 初期化 & 個別ドキュメント同期
     // ==========================================
     function initFirebase() {
       const badge = document.getElementById("syncStatusBadge");
@@ -335,17 +351,41 @@
         }
         db = firebase.firestore();
 
-        db.collection("ai_quiz_app").doc("main_quiz").onSnapshot(
-          (doc) => {
-            if (doc.exists && Array.isArray(doc.data().questions) && doc.data().questions.length > 0) {
-              allQuestions = doc.data().questions;
-              isCloudRegistered = true;
-              badge.textContent = "🟢 Firebase 同期中";
-              badge.className = "text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/40";
-            } else {
-              isCloudRegistered = false;
+        getQuestionsCollection().onSnapshot(
+          async (snapshot) => {
+            if (snapshot.empty) {
+              // 初回のみデフォルト7問を個別ドキュメントとして登録
+              if (!hasSeededDefaults) {
+                hasSeededDefaults = true;
+                try {
+                  await saveQuestionsIndividually(DEFAULT_QUESTIONS);
+                } catch (seedErr) {
+                  console.warn("Initial seed skipped/failed:", seedErr);
+                }
+              }
               badge.textContent = "🟡 接続済み（クラウド未登録）";
               badge.className = "text-xs px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/40";
+            } else {
+              const docs = [];
+              snapshot.forEach((doc) => {
+                const data = doc.data();
+                if (data && data.imageUrl) {
+                  docs.push({
+                    id: data.id || doc.id,
+                    order: typeof data.order === "number" ? data.order : 9999,
+                    title: data.title || "無題の問題",
+                    imageUrl: data.imageUrl,
+                    isAi: Boolean(data.isAi),
+                    explanation: data.explanation || ""
+                  });
+                }
+              });
+              docs.sort((a, b) => a.order - b.order);
+              if (docs.length > 0) {
+                allQuestions = docs;
+              }
+              badge.textContent = "🟢 Firebase 同期中（個別保存）";
+              badge.className = "text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/40";
             }
             updatePoolStats();
             renderAdminList();
@@ -362,6 +402,39 @@
       }
     }
 
+    async function saveSingleQuestionDoc(q, index) {
+      const payload = {
+        id: q.id,
+        order: typeof q.order === "number" ? q.order : index + 1,
+        title: q.title,
+        imageUrl: q.imageUrl,
+        isAi: Boolean(q.isAi),
+        explanation: q.explanation || "",
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      };
+
+      const approxBytes = estimateByteSize({
+        id: payload.id,
+        order: payload.order,
+        title: payload.title,
+        imageUrl: payload.imageUrl,
+        isAi: payload.isAi,
+        explanation: payload.explanation
+      });
+
+      if (approxBytes > MAX_DOC_BYTES) {
+        throw new Error(`問題「${q.title}」のデータサイズ（約${approxBytes.toLocaleString()} bytes）が1ドキュメント上限に近づいています。画像を小さくするかURLを利用してください。`);
+      }
+
+      await getQuestionsCollection().doc(String(q.id)).set(payload);
+    }
+
+    async function saveQuestionsIndividually(questionsArray) {
+      for (let i = 0; i < questionsArray.length; i++) {
+        await saveSingleQuestionDoc(questionsArray[i], i);
+      }
+    }
+
     function updatePoolStats() {
       const total = allQuestions.length;
       const target = Math.min(QUESTIONS_PER_SESSION, total);
@@ -369,7 +442,7 @@
       document.getElementById("sessionTargetCount").textContent = target;
       const cloudDetail = document.getElementById("cloudDetailText");
       if (cloudDetail) {
-        cloudDetail.textContent = `現在の登録問題数: ${total}問（プレイ時はランダム${target}問出題）`;
+        cloudDetail.textContent = `現在の登録問題数: ${total}問（1問1ドキュメント保存 / ランダム${target}問出題）`;
       }
     }
 
@@ -430,19 +503,14 @@
         currentIndex + 1 < total ? "次の問題へ →" : "結果を見る 🎉";
     }
 
-    // 安全な画像エラーハンドラ（undefined 参照を防止）
     window.handleImageError = function(imgEl) {
       const currentQ = sessionQuestions[currentIndex];
-      if (!currentQ || !currentQ.imageUrl) {
-        if (imgEl) imgEl.classList.add("hidden");
-        const fallback = document.getElementById("imageFallback");
-        if (fallback) fallback.classList.remove("hidden");
-        return;
-      }
       if (imgEl) imgEl.classList.add("hidden");
       const fallback = document.getElementById("imageFallback");
       if (fallback) {
-        fallback.textContent = "画像を読み込めませんでした（URLまたは画像データを確認してください）";
+        fallback.textContent = (!currentQ || !currentQ.imageUrl)
+          ? "画像データが見つかりませんでした"
+          : "画像を読み込めませんでした（URLまたは画像データを確認してください）";
         fallback.classList.remove("hidden");
       }
     };
@@ -628,13 +696,13 @@
         const img = new Image();
         img.onload = function() {
           const canvas = document.createElement("canvas");
-          const maxWidth = 800;
+          const maxWidth = 640;
           const scale = Math.min(1, maxWidth / img.width);
-          canvas.width = img.width * scale;
-          canvas.height = img.height * scale;
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
           const ctx = canvas.getContext("2d");
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.78);
+          const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.65);
           document.getElementById("newImageUrl").value = compressedDataUrl;
         };
         img.src = e.target.result;
@@ -653,22 +721,31 @@
         return;
       }
 
-      allQuestions.push({
-        id: "q_" + Date.now(),
+      const newQ = {
+        id: "q_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        order: allQuestions.length + 1,
         title,
         isAi,
         imageUrl,
         explanation
-      });
+      };
 
-      document.getElementById("newTitle").value = "";
-      document.getElementById("newImageUrl").value = "";
-      document.getElementById("newImageFile").value = "";
-      document.getElementById("newExplanation").value = "";
+      if (!db) {
+        alert("Firebase に接続されていません。");
+        return;
+      }
 
-      updatePoolStats();
-      renderAdminList();
-      await uploadAllToFirebase();
+      try {
+        await saveSingleQuestionDoc(newQ, allQuestions.length);
+        document.getElementById("newTitle").value = "";
+        document.getElementById("newImageUrl").value = "";
+        document.getElementById("newImageFile").value = "";
+        document.getElementById("newExplanation").value = "";
+        alert(`「${title}」を個別ドキュメントとして保存しました！`);
+      } catch (err) {
+        console.error("Add question failed:", err);
+        alert("保存に失敗しました: " + err.message);
+      }
     }
 
     async function deleteQuestion(index) {
@@ -677,10 +754,16 @@
         return;
       }
       if (!confirm("この問題を削除しますか？")) return;
-      allQuestions.splice(index, 1);
-      updatePoolStats();
-      renderAdminList();
-      await uploadAllToFirebase();
+
+      const target = allQuestions[index];
+      if (!target || !db) return;
+
+      try {
+        await getQuestionsCollection().doc(String(target.id)).delete();
+      } catch (err) {
+        console.error("Delete failed:", err);
+        alert("削除に失敗しました: " + err.message);
+      }
     }
 
     async function uploadAllToFirebase() {
@@ -689,11 +772,8 @@
         return;
       }
       try {
-        await db.collection("ai_quiz_app").doc("main_quiz").set({
-          questions: allQuestions,
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
-        alert(`全${allQuestions.length}問を Firebase に保存しました！\nプレイ時はここからランダム5問が出題されます。`);
+        await saveQuestionsIndividually(allQuestions);
+        alert(`全${allQuestions.length}問を個別ドキュメントとして Firebase に保存しました！\nプレイ時はここからランダム5問が出題されます。`);
       } catch (err) {
         console.error("Upload failed:", err);
         alert("保存に失敗しました: " + err.message);
